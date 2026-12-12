@@ -2372,8 +2372,14 @@ static int _displayGameOverScreen(int init)
         int previous[3] = { oldGain, (color2 * oldGain) / 128, (color3 * oldGain) / 128 };
         _drawGameOverChoices(nextPrim, levels, previous);
 #endif
+#ifdef ROOD_PC
+        const int firstFade = pc_frame_count();
+#endif
         vs_menu_tile(vs_menu_depth(nextPrim), vs_getTpage(0, 0, direct16Bit, semiTransparencySubtract, ditheringOff), 1,
             (color1 + 128) * 0x020202, vs_getXY(0, 0), vs_getWH(320, 240));
+#ifdef ROOD_PC
+        pc_screen_fade(firstFade, (color1 + 128) * 2, 0, 1);
+#endif
         color1 += 8;
         if (color1 == 0) {
             vs_main_setDisplayOn(0);

@@ -218,6 +218,51 @@ def main():
     check(max(gaps)[0] <= 0.02, f"reset: the fade's level is the game's own display's (worst {max(gaps)[1]}: {max(gaps)[0]:.3f} apart)")
     check(on_state == off_state, "reset: the game's memory is the same with and without the layer")
 
+    # Game Over's exit (a level over a picture it redraws each frame, its choices drawn above the tile): a layer at its place among the draws.
+    # At 60 Hz with two vsyncs a game frame, the first image of each is the game's own level (the control's, the game's tile drawn), the second is
+    # between it and the next one's, and the choices are not darkened by it.
+    def run_game_over(fades):
+        work = out / f"over{fades}"
+        work.mkdir()
+        (work / "settings.cfg").write_text(f"interp_ui_fades {fades}\nwidescreen 0\ninternal_resolution 2\n")
+        cards = []
+        if card.exists():
+            cards = [work / "card.mcd"]
+            shutil.copyfile(card, cards[0])
+        env = {"ROOD_WINDOW": "960x720", "ROOD_GI": "0", "ROOD_SETTINGS": str(work / "settings.cfg"), "ROOD_OUT": str(work)}
+        game = launch_at("save_room", card=cards[0] if cards else None, log=work / "game.log", extra_env=env,
+                         fast=True, socket_path=f"/tmp/rood-gameover-{os.getpid()}-{fades}.sock")
+        means = []
+        try:
+            import classic_parity as cp
+            game.call("graphics", widescreen=False, interpolate=False)
+            game.run(30)
+            game.store("vs_battle_actors[0]->stats->currentHP", 0)
+            game.until(lambda: cp.data_state(game) == 2 and cp.ovl(game, "menu7", "color1") == 128, step=1, what="Game Over choices")
+            game.run(27)
+            game.call("input", buttons=["circle"], vsyncs=3)
+            game.until(lambda: cp.ovl(game, "menu7", "color1") < 0, step=1, what="Game Over's exit")
+            for _ in range(34):
+                ppm = work / "f.ppm"
+                ppm.unlink(missing_ok=True)
+                game.call("present_dump", path=str(ppm))
+                if not rood_rpc.wait_for_file(ppm, 20):
+                    raise rood_rpc.RpcError("no frame presented")
+                means.append(float(load(ppm).mean()))
+                game.run(1)
+            h = game.call("snapshot", action="hash")
+            return means, (h["state"], h["heap"], h["overlays"])
+        finally:
+            game.close()
+
+    lay, lay_state = run_game_over(1)
+    ctl, ctl_state = run_game_over(0)
+    bad = [i for i in range(len(lay) - 2) if not ctl[i + 2] * 0.98 - 0.02 <= lay[i] <= ctl[i] * 1.02 + 0.02]
+    between = sum(1 for i in range(len(lay) - 2) if abs(lay[i] - ctl[i]) > 0.03 * ctl[i] + 0.02)
+    check(not bad, f"game over: every image is between the game's own level and the next one's (out of range at {bad[:6]})")
+    check(between >= 8, f"game over: the images between game frames are between levels, not the game's own (differ from it in {between} of {len(lay)})")
+    check(lay_state == ctl_state, "game over: the game's memory is the same with and without the layer")
+
     if failures:
         print(f"FAIL: {len(failures)} check(s)")
         return 1
