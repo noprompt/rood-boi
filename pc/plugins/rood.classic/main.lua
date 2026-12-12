@@ -2105,7 +2105,9 @@ M.draw.file_menu = function(e, d)
   d.edge("game")
   if m.fade ~= 0 then
     local z = fr.fade
-    d.draw_run(z.mode, nil, classic_tile(0, 0, z.w, z.h, m.fade * z.step, true))
+    local tile = classic_tile(0, 0, z.w, z.h, m.fade * z.step, true)
+    tile.fade = m.fade * (z.step & 0xFF) -- (the level the game's tile subtracts: published for the present pass, which draws it at each image's moment)
+    d.draw_run(z.mode, nil, tile)
   end
 end
 

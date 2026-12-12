@@ -75,6 +75,7 @@ typedef struct {
         struct {
             int level, white;
             int flat; /* no 3D under the fade (the credits'): this layer is all of it, and the grade pass takes none */
+            int last; /* drawn after everything else of the frame (the file menu's tile, drawn at once): it needs no place among the picture's draws */
             int step; /* `level` is a step the game subtracts each frame from a picture it keeps (the title's, Game Over's): the layer adds the fraction of it an image has passed */
         } fade;
     };
@@ -135,6 +136,7 @@ typedef struct {
 void pc_frame_ui_add_immediate(const pc_ui_record* ui);
 void pc_frame_ui_submit(void);
 void pc_screen_fade_step(int level, int white); /* (draw_items.c) */
+void pc_screen_fade_immediate(int first, int level, int white); /* (draw_items.c) */
 
 int pc_ui_gauges_ready(void);
 int pc_ui_gauge_cells(const pc_ui_gauges* before, const pc_ui_gauges* now, float time, int narrowing,

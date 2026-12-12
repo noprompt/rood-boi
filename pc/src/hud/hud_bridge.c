@@ -2801,6 +2801,8 @@ static int immediate_packets(const pc_hud_classic_cmd* cmds, int n, int kind, in
                 }
                 ++count;
             }
+            if (draw && made > 0 && c->run->fade_on)
+                pc_screen_fade_immediate(first, c->run->fade_level, c->run->fade_white);
             if (draw)
                 pc_frame_immediate_run(first);
             else

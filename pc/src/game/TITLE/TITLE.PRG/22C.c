@@ -1337,6 +1337,8 @@ static void _drawFileMenu(int framebuf)
         int first = vs_now_begin();
         vs_now_tile(vs_getTpage(0, 0, direct16Bit, semiTransparencySubtract, ditheringOff), 1,
             _fileMenuScreenFade * vs_getRGB888(8, 8, 8), vs_getXY(0, 0), vs_getWH(320, 224));
+        if (!_pcFileMenuOn) /* (with rood.classic's site the game's own draw is taken by it, and it publishes its own) */
+            pc_screen_fade_immediate(first, _fileMenuScreenFade * 8, 0);
         vs_now_end(first);
     }
 #ifdef ROOD_PC

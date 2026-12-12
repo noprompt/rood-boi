@@ -1145,6 +1145,28 @@ void pc_screen_fade_step(int level, int white)
     pc_frame_ui_submit();
 }
 
+/* The same for the tiles drawn at once (vs_now_tile, from item `first` on: the file menu's fade-out, a level over a picture it redraws each frame, drawn last): the tile
+ * is left out of the hardware picture (drawn into the game's own, as ever) and the level is published for the present pass. Call before vs_now_end
+ * with the first item of the draw. Both the game's own site and rood.classic's may make it in one frame: one record. */
+void pc_screen_fade_immediate(int first, int level, int white)
+{
+    if (!pc_screen_fade_present_on() || first < 0)
+        return;
+    int found = 0;
+    for (int i = first; i < pc_item_frame.count; ++i)
+        if (pc_item_frame.item[i].kind == PC_ITEM_TILE && pc_item_frame.item[i].w >= 320 && pc_item_frame.item[i].h >= 224) /* (the screen's tile alone: the draw may hold others) */
+            pc_item_frame.item[i].flags |= PC_ITEM_HW_HIDDEN, found = 1;
+    if (!found)
+        return;
+    for (int i = 0; i < ordered_ui_count; ++i)
+        if (ordered_ui[i].ui.kind == PC_UI_SCREEN_FADE && !ordered_ui[i].ui.dialogue.fade.step)
+            return;
+    pc_ui_record record = { .kind = PC_UI_SCREEN_FADE,
+        .dialogue.fade = { .level = level, .white = white, .flat = 1, .last = 1 } };
+    pc_frame_ui_add_immediate(&record);
+    pc_frame_ui_submit();
+}
+
 void pc_dialogue_terminal(int box, int opacity, int item)
 {
     if (!pc_dialogue_present_on() || item < 0 || item >= pc_item_frame.count
@@ -1955,9 +1977,24 @@ void pc_frame_immediate_run(int first)
     int lengths[3];
     if (count > 0) {
         n = ordered(first, count, keys);
-        for (int k = 0; k < n; k++) {
-            int i = (int)(0xffffffffu - (uint32_t)keys[k]), packets = pc_frame_lower(i, words, lengths);
+        int hidden = 0;
+        /* (the packet is drawn in pieces where an item the hardware picture leaves out meets one it keeps: the one draw state is per packet) */
+        for (int k = 0; k <= n; k++) {
+            int i = k < n ? (int)(0xffffffffu - (uint32_t)keys[k]) : -1;
+            int item_hidden = i >= 0 && (pc_item_frame.item[i].flags & PC_ITEM_HW_HIDDEN) != 0;
+            if (words_n && (k == n || item_hidden != hidden)) {
+                immediate_packet[0] = (unsigned)words_n << 24;
+                pc_frame_drawing_hidden = hidden;
+                if (pc_draw_immediate_packet)
+                    pc_draw_immediate_packet(immediate_packet);
+                pc_frame_drawing_hidden = 0;
+                words_n = 0;
+            }
+            if (k == n)
+                break;
+            hidden = item_hidden;
             index[k] = i;
+            int packets = pc_frame_lower(i, words, lengths);
             for (int p = 0; p < packets && words_n + lengths[p] <= 8 * 48; p++) {
                 memcpy(immediate_packet + 1 + words_n, words[p], (size_t)lengths[p] * sizeof words[p][0]);
                 last = words_n;
@@ -1965,9 +2002,8 @@ void pc_frame_immediate_run(int first)
             }
         }
         (void)last;
-        immediate_packet[0] = (unsigned)words_n << 24;
-        if (words_n && pc_draw_immediate_packet)
-            pc_draw_immediate_packet(immediate_packet);
+        for (int k = 0; k < n; k++)
+            pc_item_frame.item[index[k]].flags &= ~PC_ITEM_HW_HIDDEN; /* (the item list is the game's memory: left as it was) */
     }
     pc_frame_rewind(first);
 }
@@ -1977,8 +2013,12 @@ void pc_frame_immediate(int first)
         const pc_ui_slide_sample* saved = pc_frame_drawing_ui_slide;
         if (first >= 0 && first < pc_item_frame.count && slide_item[first].index)
             pc_frame_drawing_ui_slide = &slide_item[first];
+        pc_frame_drawing_hidden = first >= 0 && first < pc_item_frame.count && (pc_item_frame.item[first].flags & PC_ITEM_HW_HIDDEN);
         if (pc_draw_immediate_packet)
             pc_draw_immediate_packet(immediate_packet);
+        pc_frame_drawing_hidden = 0;
+        for (int i = first; i >= 0 && i < pc_item_frame.count; ++i)
+            pc_item_frame.item[i].flags &= ~PC_ITEM_HW_HIDDEN; /* (the item list is the game's memory: left as it was) */
         pc_frame_drawing_ui_slide = saved;
     }
     pc_frame_rewind(first);

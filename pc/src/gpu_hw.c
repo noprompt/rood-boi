@@ -6347,7 +6347,7 @@ static int ui_record_has_submission_position(const pc_ui_record* ui)
 {
     return ui->kind == PC_HUD_GAUGES || ui->kind == PC_HUD_FIGURE || ui->kind == PC_HUD_DAMAGE || ui->kind == PC_HUD_ACTOR_WORD
         || ui->kind == PC_UI_MENU_HAND || ui->kind == PC_UI_MENU_ROW
-        || (ui->kind == PC_UI_SCREEN_FADE && !ui->dialogue.fade.step) /* (a fade over a drawn picture has its place in it: what the game draws after it is not under it) */
+        || (ui->kind == PC_UI_SCREEN_FADE && !ui->dialogue.fade.step && !ui->dialogue.fade.last) /* (a fade over a drawn picture has its place in it: what the game draws after it is not under it) */
         || (ui->kind >= PC_UI_DIALOGUE_TEXT && ui->kind <= PC_UI_DIALOGUE_SHADOW);
 }
 
@@ -9193,7 +9193,7 @@ static GLuint present_ui(GLuint source)
      * needs its place among that frame's draws, the other frames' UI keeps the newest as before) */
     int ordered_fade = 0;
     for (int i = 0; i < shown->ui_count; ++i)
-        ordered_fade |= shown->ui[i].kind == PC_UI_SCREEN_FADE && !shown->ui[i].dialogue.fade.step;
+        ordered_fade |= shown->ui[i].kind == PC_UI_SCREEN_FADE && !shown->ui[i].dialogue.fade.step && !shown->ui[i].dialogue.fade.last;
     const recording* scene_frame = ordered_fade ? shown : &recordings[newest];
     int composed = presenting_replay && replay_ui_composed && source == replay.color && !photo_restored;
     if (!title && !presenting_replay && !photo_restored && recording_opening_matches(scene_frame)) {

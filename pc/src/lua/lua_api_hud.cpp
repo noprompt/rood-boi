@@ -1152,6 +1152,13 @@ int api_draw_run(lua_State* L)
             return value;
         };
         pc_item& item = run.item[i];
+        if (i == 0) { // `fade` (a level 0..255; `fade_white` adds): the tile is a screen fade, published (pc_screen_fade_immediate)
+            lua_getfield(L, index, "fade");
+            run.fade_on = !lua_isnil(L, -1);
+            run.fade_level = run.fade_on ? (int)luaL_checkinteger(L, -1) : 0;
+            lua_pop(L, 1);
+            run.fade_white = flag("fade_white");
+        }
         lua_getfield(L, index, "kind");
         const char* kind = luaL_checkstring(L, -1);
         if (std::strcmp(kind, "quad") == 0)

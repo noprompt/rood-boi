@@ -332,6 +332,7 @@ enum {
 typedef struct pc_hud_draw_run {
     int mode, after;
     int count;
+    int fade_on, fade_level, fade_white; /* a fade of the screen at this level (d.draw_run's first primitive's `fade`): published for the present pass */
     pc_item item[2];
 } pc_hud_draw_run;
 

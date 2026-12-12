@@ -2225,7 +2225,7 @@ static void draw_packet(void* data, int chain)
             int suppressed = &pc_hw_suppress ? pc_hw_suppress : 0;
             stream_defer(1, 0x104, &suppressed, 1);
         }
-        if (chain == 2 && pc_frame_drawing_hidden && &pc_hw_suppress) /* a draw item the hardware picture leaves out (a rain drop room geometry hides) */
+        if ((chain == 0 || chain == 2) && pc_frame_drawing_hidden && &pc_hw_suppress) /* a draw item (or an immediate one) the hardware picture leaves out (a rain drop room geometry hides) */
             pc_hw_suppress = 1;
         if (render_is_marker && pc_hw_native_marker && render_is_marker(p)) {
             int clip[4] = { clip_x, clip_y, clip_w, clip_h };

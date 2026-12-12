@@ -255,13 +255,53 @@ def main():
         finally:
             game.close()
 
+    def levels_between(name, lay, ctl, lay_state, ctl_state):
+        bad = [i for i in range(len(lay) - 2) if not ctl[i + 2] * 0.98 - 0.02 <= lay[i] <= ctl[i] * 1.02 + 0.02]
+        between = sum(1 for i in range(len(lay) - 2) if abs(lay[i] - ctl[i]) > 0.03 * ctl[i] + 0.02)
+        check(not bad, f"{name}: every image is between the game's own level and the next one's (out of range at {bad[:6]}; layer {[round(x, 2) for x in lay[:24]]}, control {[round(x, 2) for x in ctl[:24]]})")
+        check(between >= 8, f"{name}: the images between game frames are between levels, not the game's own (differ from it in {between} of {len(lay)})")
+        check(lay_state == ctl_state, f"{name}: the game's memory is the same with and without the layer")
+
     lay, lay_state = run_game_over(1)
     ctl, ctl_state = run_game_over(0)
-    bad = [i for i in range(len(lay) - 2) if not ctl[i + 2] * 0.98 - 0.02 <= lay[i] <= ctl[i] * 1.02 + 0.02]
-    between = sum(1 for i in range(len(lay) - 2) if abs(lay[i] - ctl[i]) > 0.03 * ctl[i] + 0.02)
-    check(not bad, f"game over: every image is between the game's own level and the next one's (out of range at {bad[:6]})")
-    check(between >= 8, f"game over: the images between game frames are between levels, not the game's own (differ from it in {between} of {len(lay)})")
-    check(lay_state == ctl_state, "game over: the game's memory is the same with and without the layer")
+    levels_between("game over", lay, ctl, lay_state, ctl_state)
+
+    # The file menu's fade-out after a slot is chosen (a level over a picture it redraws, drawn last at once: rood.classic publishes its tile).
+    def run_file_menu(fades):
+        work = out / f"file{fades}"
+        work.mkdir()
+        (work / "settings.cfg").write_text(f"interp_ui_fades {fades}\nwidescreen 0\ninternal_resolution 2\n")
+        cards = [work / "card.mcd"]
+        shutil.copyfile(card, cards[0])
+        env = {"ROOD_WINDOW": "960x720", "ROOD_GI": "0", "ROOD_SETTINGS": str(work / "settings.cfg"), "ROOD_OUT": str(work)}
+        game = launch_at("title", card=cards[0], log=work / "game.log", extra_env=env, fast=True,
+                         socket_path=f"/tmp/rood-filefade-{os.getpid()}-{fades}.sock")
+        means = []
+        try:
+            game.call("graphics", widescreen=False, interpolate=False)
+            game.run(8)
+            game.call("input", buttons=["start"], vsyncs=4)
+            game.run(160)  # (the title's fade, then LOAD's list)
+            game.call("input", buttons=["circle"], vsyncs=3)
+            game.run(70)  # (Game loaded.)
+            game.call("input", buttons=["circle"], vsyncs=3)
+            for _ in range(40):
+                ppm = work / "f.ppm"
+                ppm.unlink(missing_ok=True)
+                game.call("present_dump", path=str(ppm))
+                if not rood_rpc.wait_for_file(ppm, 20):
+                    raise rood_rpc.RpcError("no frame presented")
+                means.append(float(load(ppm).mean()))
+                game.run(1)
+            h = game.call("snapshot", action="hash")
+            return means, (h["state"], h["heap"], h["overlays"])
+        finally:
+            game.close()
+
+    if card.exists():
+        lay, lay_state = run_file_menu(1)
+        ctl, ctl_state = run_file_menu(0)
+        levels_between("file menu", lay, ctl, lay_state, ctl_state)
 
     if failures:
         print(f"FAIL: {len(failures)} check(s)")
