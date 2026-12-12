@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """A menu screen slides in from the view's own edges at 16:9 (PC_ANCHOR_SLIDE: game/battle/vs_menu_frameworkUpdateMenuOverlay.zig,
-render_menu_item.zig; pc/src/gpu_hw.c; setting menu_slide).
+render_menu_item.zig; pc/src/gpu_hw.c).
 
     python3 pc/tests/menu_open_slide_smoke.py [--out DIR]
 
@@ -10,16 +10,16 @@ row, Ashley's model) in from the screen's left edge and its right column (ITEMS,
 the 2D layer was clipped to the 4:3 screen's drawing area, so the label and the rows appeared from nothing a fifth of the view in
 (the label as "US", the rows as "OPTIO", "EQU").
 
-At 1760 x 1216 (the user's window, widescreen on, menu_fade plain), ITEMS opened from COMMAND, each present after Circle kept, and
-the same at 960 x 720 (4:3) as the reference, and at 16:9 with menu_slide 0:
-  - the 4:3 screen's part of the 16:9 frames is the 4:3 frames, frame for frame, to within the two renderers' sampling (a mean
-    difference under 3 levels of 255 once both are brought to 320 x 224): the slide's trajectory is the game's own, anchored, not
-    a different one (this includes the model and the icon row);
-  - the view's left band (the 40 game pixels left of the 4:3 screen) holds the label sliding in: the strip of the label's rows has
-    light in the band in some frame (menu_slide 1), and never (menu_slide 0, the original's clipped slide); the same for the
-    right band and the right column;
-  - the leftmost light of the label's strip never jumps: between presented frames it moves by no more than the 4:3 slide's largest
-    step does plus a few pixels (30 at least), and it starts beyond the 4:3 edge: no pop at the 4:3 edge.
+Every piece of the screen holds the edge it holds in 4:3 (pc/src/menu_edges.h), so the label's slide and the right column's run along
+the view's own edges. At 1760 x 1216 (the user's window, widescreen on, menu_fade plain), ITEMS opened from COMMAND, each present after
+Circle kept, and the same at 960 x 720 (4:3) as the reference:
+  - the label's slide is the 4:3 slide moved to the view's left edge: its leftmost light, frame for frame, is the 4:3 frame's plus the
+    view's extra half width (within 3 game pixels), and it starts at the view's edge; the left band (the 40 game pixels left of the 4:3
+    screen) holds the label sliding in;
+  - the label's leftmost light never jumps: between presented frames it moves by no more than the 4:3 slide's largest step does plus
+    a few pixels (30 at least): no pop at the 4:3 edge;
+  - the right column's EQUIP bar is the 4:3 slide's moved to the view's right edge: it comes in from the view's edge, moves left only,
+    in steps within 12 game pixels of the 4:3 ones, and rests where the 4:3 one does plus the extra half width.
 --out keeps the frames (game imagery: keep it out of git)."""
 import argparse
 import os
@@ -49,7 +49,7 @@ def check(ok, message):
     return ok
 
 
-def open_items(out, name, wide, slide, claims=False):
+def open_items(out, name, wide, claims=False):
     from menu_nav import top_command
     from weapon_slots_smoke import default_card
     d = out / name
@@ -57,7 +57,7 @@ def open_items(out, name, wide, slide, claims=False):
     d.mkdir(parents=True)
     (d / "settings.cfg").write_text("ui_upscale mmpx\nui_text font\nui_text_layout line\nui_text_overlay auto\n"
                                     f"widescreen {int(wide)}\naspect {'16:9' if wide else '4:3'}\naa msaa2+fxaa\nmenu_fade plain\n"
-                                    f"screen_copy native\nrender_thread 2\npresent_pacing 1\nui_menus 0\ninterpolate 0\nmenu_slide {slide}\nmenu_edges 0\n")
+                                    f"screen_copy native\nrender_thread 2\npresent_pacing 1\nui_menus 0\ninterpolate 0\n")
     card = d / "card1.mcd"
     shutil.copyfile(default_card(), card)
     env = {"ROOD_SETTINGS": str(d / "settings.cfg"), "ROOD_WINDOW": "1760x1216" if wide else "960x720", "ROOD_AUDIO": "none", "ROOD_GI": "0"}
@@ -89,14 +89,6 @@ def open_items(out, name, wide, slide, claims=False):
 
 def grey(path):
     return np.asarray(Image.open(path).convert("RGB")).astype(float)
-
-
-def box(image, wide):
-    """The 4:3 screen's part of a frame, brought to 320 x 224 (a block average)."""
-    h, w, _ = image.shape
-    x0, x1 = (int(w * 0.125), int(w * 0.875)) if wide else (0, w)
-    part = Image.fromarray(image[:, x0:x1].astype("uint8")).resize((320, 224), Image.BOX)
-    return np.asarray(part).astype(float)
 
 
 # The label's rows (the strip the STATUS label slides along) and the right column's rows, in game pixels of 224.
@@ -157,21 +149,13 @@ def band_light(image, wide, side):
     return int(s[:, :int(w * 0.125) - 2].sum()) if side == 0 else int(s[:, int(w * 0.875) + 2:].sum())
 
 
-def verify(images, tag):
-    # The 4:3 part of each 16:9 frame is the 4:3 frame (the slide is the game's own, the same path).
-    for name in ("w169", "off"):
-        diffs = [float(np.abs(box(a, True) - box(b, False)).mean()) for a, b in zip(images[name], images["w43"])]
-        check(max(diffs) < 3.0, f"{tag}{name}: the 4:3 screen's part matches the 4:3 frames through the open (mean difference "
-              f"{max(diffs):.2f} of 255 at most, over {len(diffs)} frames)")
+EXTRA = 160.0 / 3  # the view's extra half width at 16:9, in game pixels (a 4:3 screen is 320, the view 426.7)
 
-    # The bands: the slide's pieces reach them with menu_slide 1, never with 0 (the right column's bars reach the right band
-    # either way: the game's bars extend to the view's edge; its text and its slanted ends are what the clip cut).
+
+def verify(images, tag):
+    # The label's slide in the left band (held to the view's left edge).
     lights = [band_light(a, True, 0) for a in images["w169"]]
-    original = [band_light(a, True, 0) for a in images["off"]]
-    check(max(lights) >= 40, f"{tag}menu_slide 1: the label slides through the left band (at most {max(lights)} lit pixels in a frame)")
-    check(max(original) < 10, f"{tag}menu_slide 0: nothing of the label in the left band (the original's clip; at most {max(original)})")
-    more = [band_light(a, True, 1) - band_light(b, True, 1) for a, b in zip(images["w169"], images["off"])]
-    check(max(more) >= 40, f"{tag}menu_slide 1: the rows' text reaches the right band as they slide ({max(more)} more lit pixels at most than with 0)")
+    check(max(lights) >= 40, f"{tag}the label slides through the left band (at most {max(lights)} lit pixels in a frame)")
 
     # No pop: the label's leftmost light moves no more per frame than the 4:3 slide's own step (or 30 game pixels).
     def steps(frames, wide_):
@@ -182,6 +166,10 @@ def verify(images, tag):
     ref_steps, ref_xs = steps(images["w43"], False)
     new_steps, new_xs = steps(images["w169"], True)
     print(f"      4:3 leftmost light {[round(x) for x in ref_xs]}\n      16:9 leftmost light {[round(x) for x in new_xs]}")
+    pairs = [(a, b) for a, b in zip(ref_xs, new_xs)]
+    check(len(pairs) >= 8 and all(abs(b + EXTRA - a) <= 3 for a, b in pairs),
+          f"{tag}the label's slide is the 4:3 slide at the view's left edge (leftmost light + {EXTRA:.1f} against 4:3's: "
+          f"{[round(b + EXTRA - a, 1) for a, b in pairs]})")
     limit = max(max(ref_steps, default=0) + 4, 30)
     check(bool(new_xs) and max(new_steps, default=0) <= limit,
           f"{tag}16:9 slide: the label's leftmost light moves {max(new_steps, default=0):.1f} game pixels a frame at most (the 4:3 slide's own "
@@ -196,9 +184,9 @@ def verify(images, tag):
     print(f"      4:3 right column {[round(x) for x in ref_p]}\n      16:9 right column {[round(x) for x in new_p]}")
     ref_steps_c = [a - b for a, b in zip(ref_p, ref_p[1:])]
     new_steps_c = [a - b for a, b in zip(new_p, new_p[1:])]
-    check(bool(ref_p) and bool(new_p) and abs(ref_p[-1] - new_p[-1]) <= 10 and all(s_ >= -2 for s_ in ref_steps_c + new_steps_c)
+    check(bool(ref_p) and bool(new_p) and abs(ref_p[-1] + EXTRA - new_p[-1]) <= 10 and all(s_ >= -2 for s_ in ref_steps_c + new_steps_c)
           and max(new_steps_c, default=0) <= max(ref_steps_c, default=0) + 12,
-          f"{tag}the right column slides as the 4:3 one does: both end at {ref_p[-1] if ref_p else 0:.0f} / {new_p[-1] if new_p else 0:.0f}, moving left only, "
+          f"{tag}the right column slides as the 4:3 one does: both end at {ref_p[-1] if ref_p else 0:.0f} + {EXTRA:.0f} / {new_p[-1] if new_p else 0:.0f}, moving left only, "
           f"the 16:9 step at most {max(new_steps_c, default=0):.0f} game pixels a frame against 4:3's {max(ref_steps_c, default=0):.0f}")
     check(bool(new_p) and new_p[0] >= 316, f"{tag}the right column comes in from the view's edge (first at {new_p[0] if new_p else 0:.0f}, the 4:3 slide's first {ref_p[0] if ref_p else 0:.0f})")
     check(bool(new_xs) and min(new_xs) < -8, f"{tag}16:9 slide: the label comes in from beyond the 4:3 edge (leftmost light {min(new_xs, default=0):.0f})")
@@ -213,10 +201,9 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     for claims in (False, True):
         tag = "claims " if claims else ""
-        narrow = open_items(out, f"w43{'_claims' if claims else ''}", False, 1, claims)
-        wide = open_items(out, f"w169{'_claims' if claims else ''}", True, 1, claims)
-        off = open_items(out, f"w169_off{'_claims' if claims else ''}", True, 0, claims)
-        images = {n: [grey(p) for p in ps] for n, ps in (("w43", narrow), ("w169", wide), ("off", off))}
+        narrow = open_items(out, f"w43{'_claims' if claims else ''}", False, claims)
+        wide = open_items(out, f"w169{'_claims' if claims else ''}", True, claims)
+        images = {n: [grey(p) for p in ps] for n, ps in (("w43", narrow), ("w169", wide))}
         verify(images, tag)
     print(f"{len(failures)} failure(s)" if failures else "menu_open_slide_smoke: all checks passed")
     return 1 if failures else 0

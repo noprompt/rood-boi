@@ -5,11 +5,10 @@
 #include "pc/src/view.h"
 #include "pc/src/menu_edges.h"
 extern int pc_gte_anchored; /* > 0 while the projection keeps its original horizontal scale */
-extern int pc_menu_edges; /* project_settings.cpp */
 /* Place a native menu run in the presentation view. */
 #define PC_MENU_VIEW_LAYER(layer, ...) \
     do { \
-        pc_view_layer pc_menu_layer = pc_menu_edges ? (layer) : PC_LAYER_DEFAULT; \
+        pc_view_layer pc_menu_layer = (layer); \
         int pc_layer_first = pc_frame_count(); \
         __VA_ARGS__; \
         if (pc_menu_layer != PC_LAYER_DEFAULT) \
@@ -18,7 +17,7 @@ extern int pc_menu_edges; /* project_settings.cpp */
 /* Immediate file-menu draws have no item range. */
 #define PC_MENU_VIEW_NOW(layer, ...) \
     do { \
-        pc_view_layer pc_menu_layer = pc_menu_edges ? (layer) : PC_LAYER_DEFAULT; \
+        pc_view_layer pc_menu_layer = (layer); \
         if (pc_menu_layer != PC_LAYER_DEFAULT) { \
             pc_frame_hold_layer(pc_menu_layer); \
             __VA_ARGS__; \

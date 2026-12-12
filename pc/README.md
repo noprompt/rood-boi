@@ -1766,14 +1766,14 @@ shape. Look values (settings, Dev tools panel Graphics, RPC): `info_box_feather_
 `info_box_header_dy`, `info_box_body_dy`. The game's scanline band, the screen-copy ramp and `menu_gradient` are gone. Needs 2D at an
 opacity (`opacity_2d`, the hardware renderer): without it the band is solid. Test: `pc/tests/info_box_smoke.py`.
 
-**Menu edges (`menu_edges 0 | 1`, default 1).** In 4:3 every piece of a classic menu is pinned to a
+**Menu edges (always on, at any aspect; no setting).** In 4:3 every piece of a classic menu is pinned to a
 screen edge: the rows of the right-hand column end at the right edge, the pointing hand sits beside
 them, the HP strip, the Items icon row, the STATUS strip and the information box start at the left.
 In 16:9 the game's 2D is compressed about the screen's centre and the bars that touch an edge are
-stretched out to the new one, which strands a row's label and count in the middle of its bar. With
-`menu_edges` each piece is scaled about the edge it holds in 4:3 (`PC_ANCHOR_LEFT_EDGE` /
+stretched out to the new one, which strands a row's label and count in the middle of its bar. Each
+piece is scaled about the edge it holds in 4:3 (`PC_ANCHOR_LEFT_EDGE` /
 `PC_ANCHOR_RIGHT_EDGE`), so it keeps its 4:3 distance to that edge, and a panel and the rows that
-belong to it move together; 0 is the layout of before, exactly, and 4:3 is the same either way.
+belong to it move together; 4:3 is unchanged.
 A row's edge comes from its resting extent (`pc/src/menu_edges.h`: within 20 pixels of an edge holds
 it, within 20 of both is a bar across the screen and stays the game's, a piece between holds the
 nearer edge unless it is centred; a row sliding in is placed by where it is going, one sliding out
@@ -1790,8 +1790,7 @@ file's panel and its picture span the screen and stay the game's. The rename gri
 edge for its commands and the right for the name and the table (the hand in the table as well), and
 MENUF's time attack results the left for the rating and time, the right for the stored times
 (the PRESS BUTTON prompt of its screens slides in from the right edge); the other MENUF screens are
-centred compositions and stay the game's. Dev tools panel (Graphics, beside Text box fade), settings RPC
-(`menu_edges`). Tests: `pc/tests/menu_edges_smoke.py`, `pc/tests/menu_edges_screens_smoke.py`.
+centred compositions and stay the game's. A leftover `menu_edges` line in a settings file is ignored. Tests: `pc/tests/menu_edges_smoke.py`, `pc/tests/menu_edges_screens_smoke.py`, and `pc/tests/menu_edges_tour_smoke.py` (every classic menu screen at 16:9, 21:9 and a view_aspect_max-limited 21:9 window against 4:3: each piece keeps its distance to the edge it holds). The MENU title, the OK mark, the Data screens' header bars and PLAY TIME block hold the right edge like the rows; a file's panel and its picture, the 3D figure and centred tables (the container's counts) are the game's own.
 
 **Classic UI at the display's rate (`interp_ui 0 | 1` default 1, `interp_ui_hud 0 | 1` default 1, `ui_phases 0 | 2..16` default 0, auto: four for each image a vsync can show).** The classic
 UI advances once per game frame (normally 30 a second). With frame interpolation on, the menus and other pieces with phase lists draw through

@@ -1096,7 +1096,7 @@ static void _pcFileElement(fileMenuElements_t* element)
         return;
     }
     memset(&record, 0, sizeof record);
-    record.edge = pc_menu_edges ? pc_classic_edge_code(layer) : 0;
+    record.edge = pc_classic_edge_code(layer);
     record.id = element - _fileMenuElements;
     record.inner = element->innertextBlendFactor;
     record.arrow = _pcArrowState ? *_pcArrowState : 0;
@@ -1202,7 +1202,7 @@ static void _pcFileMenuEnd(int framebuf)
 {
     if (!_pcFileMenuOn)
         return;
-    _pcFileMenu.hand_edge = pc_menu_edges ? pc_classic_edge_code(_pcHandLayer()) : 0;
+    _pcFileMenu.hand_edge = pc_classic_edge_code(_pcHandLayer());
     _pcFileMenu.x = framebuf != 0 ? 320 : 0;
     _pcFileMenu.cursor_xy = _selectCursorXy;
     _pcFileMenu.fade = _fileMenuScreenFade;

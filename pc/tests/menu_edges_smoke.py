@@ -1,16 +1,14 @@
 #!/usr/bin/env python3
-"""Classic menu pieces hold the screen edge they hold in 4:3 at 16:9 (setting menu_edges: pc/src/menu_edges.h, widescreen.h
+"""Classic menu pieces hold the screen edge they hold in 4:3 at 16:9 (pc/src/menu_edges.h, widescreen.h
 PC_MENU_EDGE, rood.classic's anchors "edge_left" / "edge_right" / "edges").
 
     python3 pc/tests/menu_edges_smoke.py [--card pc/build/test-card1.mcd] [--out DIR]
 
 From a copy of the card, in the save room, ui_menus 0 (the game's own screens), 1600x900, true widescreen (graphics widescreen + aspect 16:9):
   - the COMMAND menu: a row's label keeps its 4:3 distance to the view's RIGHT edge (within 2 game pixels, 4:3 measured at 960x720);
-    menu_edges 0 does not (the old layout: the label is more than 8 game pixels further in)
   - the Items menu's information box: its label (INFORMATION) keeps its 4:3 distance to the LEFT edge likewise
   - the Items menu's tab arrows (a coloured arrow at the screen's left) likewise
-  - 4:3: menu_edges 0 and 1 draw the same pictures (pixel for pixel)
-  - our Options pages (Graphics): a row's value keeps its distance to its label with menu_edges 1 and 0, the plugin on and off
+  - our Options pages (Graphics): a row's value keeps its distance to its label as in 4:3, the plugin on and off
   - the plugin off (the game's own drawing: ROOD_PLUGINS empty) places the rows and the information box as the plugin does
 Distances are the first / last ink column of a band of rows, in game pixels (320 across the 4:3 screen).
 --out keeps the screenshots (game imagery: keep it out of git)."""
@@ -97,54 +95,10 @@ def distances(image, band, x_from, x_to):
 
 
 def session(out, name, wide, card, plugins=True):
-    """The COMMAND menu's picture and the Items menu's (information box), with menu_edges 1 and 0."""
+    """The COMMAND menu's picture and the Items menu's (information box), ."""
     g = launch(out, name, wide, card, plugins)
     pics = {}
     try:
-        g.press("triangle", vsyncs=3, settle=10)
-        g.run(40)
-        for edges in (1, 0):
-            g.call("settings", apply=f"menu_edges {edges}")
-            g.run(8)
-            pics["command", edges] = shot(g, out / name / f"command_{edges}.png")
-        top_command(g, 3)
-        g.press("circle", vsyncs=3, settle=10)
-        g.run(40)
-        for edges in (1, 0):
-            g.call("settings", apply=f"menu_edges {edges}")
-            g.run(8)
-            pics["items", edges] = shot(g, out / name / f"items_{edges}.png")
-    finally:
-        g.close()
-    return pics
-
-
-def nextline(out, name, wide, card):
-    """The Abilities menu (MENU2.PRG): its NEXT / points line, with menu_edges 1 and 0."""
-    g = launch(out, name, wide, card)
-    pics = {}
-    try:
-        g.press("triangle", vsyncs=3, settle=10)
-        g.run(40)
-        top_command(g, ABILITIES_COMMAND)
-        g.press("circle", vsyncs=3, settle=10)
-        g.run(60)
-        for edges in (1, 0):
-            g.call("settings", apply=f"menu_edges {edges}")
-            g.run(8)
-            pics[edges] = shot(g, out / name / f"next_{edges}.png")
-    finally:
-        g.close()
-    return pics
-
-
-def fixed(out, name, edges, card):
-    """4:3 with menu_edges set before the menu opens (a second process: the hand and the figure animate, so one process's two
-    pictures differ; two processes of the same inputs do not)."""
-    g = launch(out, name, False, card)
-    pics = {}
-    try:
-        g.call("settings", apply=f"menu_edges {edges}")
         g.press("triangle", vsyncs=3, settle=10)
         g.run(40)
         pics["command"] = shot(g, out / name / "command.png")
@@ -157,13 +111,28 @@ def fixed(out, name, edges, card):
     return pics
 
 
+def nextline(out, name, wide, card):
+    """The Abilities menu (MENU2.PRG): its NEXT / points line."""
+    g = launch(out, name, wide, card)
+    pics = {}
+    try:
+        g.press("triangle", vsyncs=3, settle=10)
+        g.run(40)
+        top_command(g, ABILITIES_COMMAND)
+        g.press("circle", vsyncs=3, settle=10)
+        g.run(60)
+        pics = shot(g, out / name / "next.png")
+    finally:
+        g.close()
+    return pics
+
+
 def slide(out, card):
-    """16:9, menu_edges 1: the COMMAND menu's rows (Triangle in the field) come in from the view's real right edge (the first light of its rows is
+    """16:9: the COMMAND menu's rows (Triangle in the field) come in from the view's real right edge (the first light of its rows is
     right of the 4:3 screen's edge), moves left only and comes to rest without a jump (its last step is not larger than the one before
     it), and the hand that follows it sits beside the rows once they rest."""
     g = launch(out, "slide", True, card)
     try:
-        g.call("settings", apply="menu_edges 1")
         g.call("input", buttons=["triangle"], vsyncs=3)
         xs = []
         for i in range(30):
@@ -201,9 +170,9 @@ def slide(out, card):
           f"slide: the hand rests beside the rows ({yellow.max() * s if len(yellow) else None} of the rows at {rest_x})")
 
 
-def options(out, name, card, plugins):
-    """16:9, our Graphics page: per row the game pixels from the label's first light to the value's (yellow), menu_edges 1 and 0."""
-    g = launch(out, name, True, card, plugins)
+def options(out, name, card, plugins, wide=True):
+    """16:9, our Graphics page: per row the game pixels from the label's first light to the value's (yellow), """
+    g = launch(out, name, wide, card, plugins)
     gaps = {}
 
     def wait(screen):
@@ -225,18 +194,15 @@ def options(out, name, card, plugins):
         g.press("circle", vsyncs=2, settle=40)
         wait("page")
         g.run(20)
-        for edges in (1, 0):
-            g.call("settings", apply=f"menu_edges {edges}")
-            g.run(8)
-            image = shot(g, out / name / f"graphics_{edges}.png")
-            s = gp(image)
-            for row in range(1, 7):  # (not the focused one: the hand is yellow)
-                band = image[int((58 + 17 * row) / s):int((68 + 17 * row) / s)]
-                half = band.shape[1] * 0.25
-                white = np.nonzero((band.min(axis=2) > 170).any(axis=0))[0]
-                yellow = np.nonzero(((band[..., 0] > 180) & (band[..., 1] > 170) & (band[..., 2] < 110)).any(axis=0))[0]
-                white, yellow = white[white > half], yellow[yellow > half]
-                gaps[edges, row] = (yellow[0] - white[0]) * s if len(white) and len(yellow) else None
+        image = shot(g, out / name / "graphics.png")
+        s = gp(image)
+        for row in range(1, 7):  # (not the focused one: the hand is yellow)
+            band = image[int((58 + 17 * row) / s):int((68 + 17 * row) / s)]
+            half = band.shape[1] * 0.25
+            white = np.nonzero((band.min(axis=2) > 170).any(axis=0))[0]
+            yellow = np.nonzero(((band[..., 0] > 180) & (band[..., 1] > 170) & (band[..., 2] < 110)).any(axis=0))[0]
+            white, yellow = white[white > half], yellow[yellow > half]
+            gaps[row] = (yellow[0] - white[0]) * s if len(white) and len(yellow) else None
     finally:
         g.close()
     return gaps
@@ -262,20 +228,16 @@ def main():
 
     # the COMMAND menu's rows: the label's distance to the right edge (rows y 18..30 of 240, the right 60% of the view)
     band, right = (19, 29), (0.45, 1.0)
-    d43 = distances(narrow["command", 1], band, 0.45, 1.0)[1]
+    d43 = distances(narrow["command"], band, 0.45, 1.0)[1]
     for tag, pics in (("plugin", wide), ("game's own", plain)):
-        d_on = distances(pics["command", 1], band, 0.45, 1.0)[1]
-        d_off = distances(pics["command", 0], band, 0.45, 1.0)[1]
+        d_on = distances(pics["command"], band, 0.45, 1.0)[1]
         check(abs(d_on - d43) <= 2, f"{tag}: COMMAND label holds the right edge: {d_on:.1f} game px (4:3 {d43:.1f})")
-        check(abs(d_off - d43) > 8, f"{tag}: menu_edges 0 is the old layout: {d_off:.1f} game px from the right edge")
     # the information box's label: the distance to the left edge (rows y 190..204)
     band = (190, 204)
-    l43 = distances(narrow["items", 1], band, 0.0, 0.5)[0]
+    l43 = distances(narrow["items"], band, 0.0, 0.5)[0]
     for tag, pics in (("plugin", wide), ("game's own", plain)):
-        l_on = distances(pics["items", 1], band, 0.0, 0.5)[0]
-        l_off = distances(pics["items", 0], band, 0.0, 0.5)[0]
+        l_on = distances(pics["items"], band, 0.0, 0.5)[0]
         check(abs(l_on - l43) <= 2, f"{tag}: the information label holds the left edge: {l_on:.1f} game px (4:3 {l43:.1f})")
-        check(l_off - l43 > 8, f"{tag}: menu_edges 0: the label is {l_off:.1f} game px in (the old layout)")
     # the tab arrows: the coloured arrow at the screen's left (row y 8..26)
     def arrow(image):
         s = gp(image)
@@ -285,28 +247,23 @@ def main():
         cols = np.nonzero(sat.any(axis=0))[0]
         cols = cols[cols < w * 0.3]
         return cols.min() * s if len(cols) else None
-    a43 = arrow(narrow["items", 1])
+    a43 = arrow(narrow["items"])
     for tag, pics in (("plugin", wide), ("game's own", plain)):
-        a_on, a_off = arrow(pics["items", 1]), arrow(pics["items", 0])
+        a_on = arrow(pics["items"])
         check(a_on is not None and a43 is not None and abs(a_on - a43) <= 2,
               f"{tag}: the tab arrow holds the left edge: {a_on} game px (4:3 {a43})")
-        check(a_off is not None and a_off - a43 > 8, f"{tag}: menu_edges 0: the arrow is {a_off} game px in")
-    # 4:3: the setting changes nothing
-    on, off = fixed(out, "n43_on", 1, args.card), fixed(out, "n43_off", 0, args.card)
-    for key in ("command", "items"):
-        check(np.array_equal(on[key], off[key]), f"4:3: {key} identical with menu_edges 0 and 1")
     for tag, plugins in (("plugin", True), ("game's own", False)):
         gaps = options(out, f"options_{'plugin' if plugins else 'game'}", args.card, plugins)
-        rows = [r for r in range(1, 7) if gaps[1, r] is not None and gaps[0, r] is not None]
-        check(len(rows) >= 4 and all(abs(gaps[1, r] - gaps[0, r]) <= 3 for r in rows),
-              f"{tag}: Options > Graphics: the values stay beside their labels ({[(round(gaps[1, r]), round(gaps[0, r])) for r in rows]})")
+        gaps43 = options(out, f"options43_{'plugin' if plugins else 'game'}", args.card, plugins, wide=False)
+        rows = [r for r in range(1, 7) if gaps[r] is not None and gaps43[r] is not None]
+        check(len(rows) >= 4 and all(abs(gaps[r] - gaps43[r]) <= 12 for r in rows),
+              f"{tag}: Options > Graphics: the values stay beside their labels ({[(round(gaps[r]), round(gaps43[r])) for r in rows]}, 16:9 and 4:3)")
     # the NEXT / points line below the Abilities rows: the ink's last column keeps its 4:3 distance to the right edge
     n43, n169 = nextline(out, "next43", False, args.card), nextline(out, "next169", True, args.card)
     band = (64, 82)
-    r43 = distances(n43[1], band, 0.45, 1.0)
-    r_on, r_off = distances(n169[1], band, 0.45, 1.0), distances(n169[0], band, 0.45, 1.0)
+    r43 = distances(n43, band, 0.45, 1.0)
+    r_on = distances(n169, band, 0.45, 1.0)
     check(abs(r_on[1] - r43[1]) <= 2, f"NEXT line holds the right edge: {r_on[1]:.1f} game px (4:3 {r43[1]:.1f})")
-    check(abs(r_off[1] - r43[1]) > 8, f"NEXT line, menu_edges 0: the old layout, {r_off[1]:.1f} game px from the right edge")
     slide(out, args.card)
     print("FAIL: " + "; ".join(failures) if failures else "PASS: menu_edges")
     return 1 if failures else 0

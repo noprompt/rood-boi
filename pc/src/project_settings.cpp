@@ -176,10 +176,6 @@ float pc_info_box_pixel_ratio(void)
 /* quick_sort_hint: the classic quick item list (L2 + Up) shows the game's Square button and SORT (MAINMENU C48.c). */
 extern "C" int pc_quick_sort_hint;
 int pc_quick_sort_hint = 1;
-/* menu_edges (pc/src/menu_edges.h): 16:9: the classic menus' pieces hold the edge they hold in 4:3 (1, default; the text and counts of a row
- * stay at the row's end, the hand beside it) instead of the 4:3 layout compressed in the middle with its bars stretched (0). */
-extern "C" int pc_menu_edges;
-int pc_menu_edges = 1;
 extern "C" int pc_hw_opacity_on(void) __attribute__((weak)); /* hw_registry.c */
 /* interp_ui, interp_ui_hud (T2 slice 1, pc/docs/plans/2026-12-01-t2-display-rate.md): the classic UI at the display's rate by presenters.
  * interp_ui is the master (0 | 1, default 1), interp_ui_hud controls the gauge and MISS phase lists (0 | 1, default 1). Off, the
@@ -765,7 +761,6 @@ const Entry entries[] = {
     F("info_box_body_indent", pc_info_box_body_indent), /* a menu's information text, past the inset */
     F("info_box_header_dy", pc_info_box_header_dy),     /* the header's top from the box's settled top */
     F("info_box_body_dy", pc_info_box_body_dy),         /* the text's first line from the same top */
-    I("menu_edges", pc_menu_edges), /* 16:9: the classic menus' rows, hand, panels and information box hold the edge they hold in 4:3 (1) or the 4:3 layout is compressed in the middle (0) */
     I("qol_confirm_cross", pc_qol_confirm_cross),
     I("qol_field_cross_attack", pc_qol_field_cross_attack),
     /* Gameplay. */

@@ -604,7 +604,7 @@ static void draw_values(void)
             break;
         }
         void* last = vs_scratch.nextPrim;
-        if (layer != PC_LAYER_DEFAULT && pc_menu_edges) {
+        if (layer != PC_LAYER_DEFAULT) {
             pc_frame_view_layer_markers(first_marker, layer);
             pc_frame_view_layer(first_item, layer);
         }

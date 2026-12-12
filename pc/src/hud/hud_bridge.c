@@ -2673,8 +2673,6 @@ static void classic_packets(const pc_hud_classic_cmd* cmds, int n, int anchor, i
         /* A piece of the draw that holds a screen edge of its own (d.edge: menu_edges): a run of such commands is a range of its own
          * inside the draw's (the innermost range places a packet). */
         edge = c->edge == PC_HUD_ANCHOR_LEFT || c->edge == PC_HUD_ANCHOR_RIGHT ? c->edge : -1;
-        if (kind == PC_HUD_RENAME_GRID && !pc_menu_edges_held())
-            edge = -1;
         if (edge != run_edge) {
             if (run_edge >= 0)
                 classic_edge_range(run_start, packet_cursor(), run_items, pc_frame_count(), run_marker, run_edge, shadowed);

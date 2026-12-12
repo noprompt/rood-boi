@@ -2367,9 +2367,10 @@ int func_801089BC(int arg0)
                 (vs_core_mathSineQ12((vs_menu_containerTransferDirectionOkBlink) * 8) >> 5) + 0x40 };
             PC_CLASSIC(PC_CLASSIC_SITE_OK_MARK, &pcOk, 0, 0, {
 #endif
+        PC_MENU_VIEW_LAYER(PC_LAYER_MENU_RIGHT, /* (beside the rows of the right-hand column: it holds their edge) */
         vs_battle_renderTextRawColor("OK", 0x4200C8,
             ((vs_core_mathSineQ12((vs_menu_containerTransferDirectionOkBlink) * 8) >> 5) + 0x40) * 0x10101,
-            vs_scratch_menu()->orderingTable - 0xC);
+            vs_scratch_menu()->orderingTable - 0xC));
 #ifdef ROOD_PC
             });
         }

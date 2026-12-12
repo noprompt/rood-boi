@@ -55,7 +55,6 @@ extern "C" void pc_ui_text_override_clear(int style) __attribute__((weak));
 extern "C" unsigned pc_ui_text_overridden(int style) __attribute__((weak));
 /* (At file scope: a C-linkage variable declared inside rl's anonymous namespace gets a mangled name.) */
 extern "C" pc_view_layer pc_menu_row_edge(int id, const void* item) __attribute__((weak)); // 58EC.c (menu_edges: the edge a row holds)
-extern "C" int pc_menu_edges_held(void) __attribute__((weak)); // 58EC.c
 extern "C" int pc_menu_info_edge(int id) __attribute__((weak)); // 5BF94.c (menu_edges: the edge a text box holds)
 extern "C" pc_view_layer pc_menu_cursor_edge(int x, int y) __attribute__((weak));
 extern "C" unsigned pc_frame_serial(void) __attribute__((weak)); // draw_items.c (absent in lua_probe)
@@ -2135,7 +2134,7 @@ void fill_menu(lua_State* L, const pc_hud_fields& f, bool clear)
         set_int(L, "dim", f.menu_dim);
         set_int(L, "open", f.menu_open);
     } else if (k == PC_HUD_MENU_COMMAND) {
-        lua_pushstring(L, pc_menu_edges_held && pc_menu_edges_held() ? "right" : "game"); // (menu_edges: the title holds the right edge, but on the Data screens)
+        lua_pushstring(L, "right"); // (the title holds the right edge)
         lua_setfield(L, -2, "edge");
         set_int(L, "action", f.menu_action);
     } else if (k == PC_HUD_MENU_CURSOR) {

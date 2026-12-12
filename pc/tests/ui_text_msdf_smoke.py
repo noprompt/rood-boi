@@ -8,9 +8,7 @@ The Equip screen (the Status command's, Ashley's equipment) at 2560 x 1440 with 
  - msdf is drawn: the WEAPON label differs from sdf's (its corners are the outline's, not the field's resolution), but by
    corners only: at most MAX_CHANGED of its pixels differ by more than 64 of 255 in a channel, and at least MIN_CHANGED differ at all;
  - the glyphs stay where they are: each of WEAPON's letters keeps its ink's centroid within MAX_SHIFT PS1 pixels (the field
-   changes the distance a texel holds, never where the glyph is), and the label's ink within 2 % of sdf's.
-The menus' layout is pinned to the compressed 4:3 one (menu_edges 0): the label's place and the picture behind it are those the bounds below were
-measured on (edge-held, the label lies elsewhere and the crop would need to follow it).
+   changes the distance a texel holds, never where the glyph is), and the label's ink within 3 % of sdf's (the backdrop's light behind the label shows through the thresholds).
 (The last letter is left out: the picture behind it shows through the thresholds.)"""
 import argparse
 import os
@@ -28,10 +26,10 @@ from rood_rpc import OUT  # noqa: E402
 from checkpoints import launch_at  # noqa: E402
 
 WINDOW = (2560, 1440)
-LABEL = (478, 112, 640, 150)  # WEAPON, in a 1280 wide picture's pixels
+LABEL = (638, 112, 800, 150)  # WEAPON (held to the view's right edge, with the rows beside it), in a 1280 wide picture's pixels
 MAX_SHIFT = 0.1       # PS1 pixels
 MIN_CHANGED, MAX_CHANGED = 50, 4000
-SETTINGS = "ui_upscale mmpx\nui_text font\nui_text_overlay auto\nwidescreen 1\naa msaa2+fxaa\nmenu_fade original\nmenu_edges 0\n"
+SETTINGS = "ui_upscale mmpx\nui_text font\nui_text_overlay auto\nwidescreen 1\naa msaa2+fxaa\nmenu_fade original\n"
 
 failures = []
 
@@ -129,7 +127,7 @@ def main():
     check(shifts and max(shifts) <= MAX_SHIFT,
           f"the glyphs stay where they are: the letters' centroids move {['%.3f' % s for s in shifts]} PS1 pixels (at most {MAX_SHIFT})")
     ink_a, ink_b = int((la > 140).sum()), int((lb > 140).sum())
-    check(abs(ink_b - ink_a) <= 0.02 * ink_a, f"the label's ink stays the same size ({ink_a} pixels, msdf {ink_b})")
+    check(abs(ink_b - ink_a) <= 0.03 * ink_a, f"the label's ink stays the same size ({ink_a} pixels, msdf {ink_b})")
     print(f"{len(failures)} failure(s)" if failures else "ui_text_msdf_smoke: all checks passed")
     return 1 if failures else 0
 

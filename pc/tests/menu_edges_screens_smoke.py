@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Classic menu pieces of four more screens hold the screen edge they hold in 4:3 at 16:9 (setting menu_edges: pc/src/menu_edges.h,
+"""Classic menu pieces of four more screens hold the screen edge they hold in 4:3 at 16:9 (pc/src/menu_edges.h,
 widescreen.h PC_MENU_EDGE / PC_MENU_EDGE_NOW, rood.classic's d.edge).
 
     python3 pc/tests/menu_edges_screens_smoke.py [--card pc/build/test-card1.mcd] [--out DIR]
@@ -12,8 +12,7 @@ the distance of a piece's ink to the screen edge it holds, in game pixels (320 a
   - the title's LOAD (TITLE's copy of the file menu): the LOAD bar and the message likewise
   - the rename grid (MENU8, from Setup): the character table's first letter holds the RIGHT edge, the command labels the LEFT
   - MENUF's time attack results: the rating and time block hold the LEFT edge, the stored times the RIGHT
-each with the plugin's drawing (rood.classic) and the game's own (the kind's hud_classic_* setting 0): they agree, and with menu_edges 0
-(the old layout) the piece is more than 8 game pixels further in. In 4:3 the setting changes nothing (the pictures are identical).
+each with the plugin's drawing (rood.classic) and the game's own (the kind's hud_classic_* setting 0): they agree.
 --out keeps the screenshots (game imagery: keep it out of git)."""
 import argparse
 import os
@@ -142,33 +141,30 @@ def measure(image, piece):
 
 
 def wide_run(out, name, card, spec):
-    """16:9: the pieces' distances with menu_edges 1 / 0 and the plugin's drawing / the game's own."""
+    """16:9: the pieces' distances with the plugin's drawing / the game's own."""
     g = launch(out, f"{name}_w169", True, card, spec["checkpoint"])
     got = {}
     try:
         spec["open"](g)
-        for edges in (1, 0):
-            for claim in (1, 0):
-                g.call("settings", apply=f"menu_edges {edges}")
-                for kind in spec["kinds"]:
-                    g.call("settings", apply=f"hud_classic_{kind} {claim}")
-                g.run(10)
-                image = shot(g, out / f"{name}_w169" / f"e{edges}_c{claim}.png")
-                for piece in spec["pieces"]:
-                    got[piece[0], edges, claim] = measure(image, piece)
+        for claim in (1, 0):
+            for kind in spec["kinds"]:
+                g.call("settings", apply=f"hud_classic_{kind} {claim}")
+            g.run(10)
+            image = shot(g, out / f"{name}_w169" / f"c{claim}.png")
+            for piece in spec["pieces"]:
+                got[piece[0], claim] = measure(image, piece)
     finally:
         g.close()
     return got
 
 
-def narrow_run(out, name, card, spec, edges):
-    """4:3 with menu_edges set before the screen opens: its picture and the pieces' distances."""
-    g = launch(out, f"{name}_n43_{edges}", False, card, spec["checkpoint"])
+def narrow_run(out, name, card, spec):
+    """4:3: its picture and the pieces' distances."""
+    g = launch(out, f"{name}_n43", False, card, spec["checkpoint"])
     got = {}
     try:
-        g.call("settings", apply=f"menu_edges {edges}")
         spec["open"](g)
-        image = shot(g, out / f"{name}_n43_{edges}" / "rest.png")
+        image = shot(g, out / f"{name}_n43" / "rest.png")
         for piece in spec["pieces"]:
             got[piece[0]] = measure(image, piece)
     finally:
@@ -191,19 +187,15 @@ def main():
     for name in only:
         spec = SCREENS[name]
         wide = wide_run(out, name, args.card, spec)
-        image_on, d43 = narrow_run(out, name, args.card, spec, 1)
-        image_off, _ = narrow_run(out, name, args.card, spec, 0)
+        _, d43 = narrow_run(out, name, args.card, spec)
         for piece in spec["pieces"]:
             label = f"{name}: {piece[0]}"
             ref = d43[piece[0]]
             check(ref is not None, f"{label}: seen in 4:3 ({ref})")
             for claim, who in ((1, "plugin"), (0, "game's own")):
-                on, off = wide[piece[0], 1, claim], wide[piece[0], 0, claim]
+                on = wide[piece[0], claim]
                 check(on is not None and ref is not None and abs(on - ref) <= 2,
                       f"{who}: {label} holds the {piece[1]} edge: {on} game px (4:3 {ref})")
-                check(on is not None and off is not None and abs(off - ref) > 8,
-                      f"{who}: {label}, menu_edges 0: the old layout, {off} game px")
-        check(np.array_equal(image_on, image_off), f"{name}: 4:3 identical with menu_edges 0 and 1")
     print("FAIL: " + "; ".join(failures) if failures else "PASS: menu_edges_screens")
     return 1 if failures else 0
 

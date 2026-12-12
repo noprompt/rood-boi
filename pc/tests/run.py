@@ -1185,15 +1185,19 @@ def suites(args, mode="egl"):
                       "no seam, the header at the viewport's left edge plus its inset in every shape, the text centred on the view")]
           if args.save.exists() else []),
         *([Suite("menu_edges_smoke", [PY, str(TESTS / "menu_edges_smoke.py"), "--card", str(args.save)], 300,
-                 note="16:9 classic menus hold the 4:3 screen edge (menu_edges): the COMMAND rows' labels keep their 4:3 distance to the "
-                      "right edge, the information label and the tab arrow to the left, in the plugin's drawing and the game's own; "
-                      "menu_edges 0 is the old layout; 4:3 is identical with the setting on and off")]
+                 note="16:9 classic menus hold the 4:3 screen edge: the COMMAND rows' labels keep their 4:3 distance to the "
+                      "right edge, the information label and the tab arrow to the left, in the plugin's drawing and the game's own")]
           if args.save.exists() else []),
         *([Suite("menu_edges_screens_smoke", [PY, str(TESTS / "menu_edges_screens_smoke.py"), "--card", str(args.save)], 900,
-                 note="menu_edges on four more screens, 16:9: Data's SAVE (MENU7's file menu: the card bar at the right edge, the message and the "
+                 note="Edges held on four more screens, 16:9: Data's SAVE (MENU7's file menu: the card bar at the right edge, the message and the "
                       "Overwrite prompt's YES bar at the left), the title's LOAD (its copy), the rename grid (table right, commands left) and the "
                       "time attack's results (rating left, stored times right) keep their 4:3 distance to their edge, in the plugin's drawing "
-                      "and the game's own; menu_edges 0 is the old layout; 4:3 is identical with the setting on and off")]
+                      "and the game's own")]
+          if args.save.exists() else []),
+        *([Suite("menu_edges_tour_smoke", [PY, str(TESTS / "menu_edges_tour_smoke.py"), "--card", str(args.save)], 2400,
+                 note="a tour of the classic menus (COMMAND, Items misc / weapons / status view, Equip's list and compare, Status, Abilities, "
+                      "Data, the container, the loot menu, the workshop's Setup, the quick list, the Option pages, the title's Continue) at "
+                      "16:9 and 21:9 against 4:3: every left- or right-held piece of text, counts, hand and icons keeps its 4:3 distance to its edge")]
           if args.save.exists() else []),
         *([Suite("text_banner_steady_smoke", [PY, str(TESTS / "text_banner_steady_smoke.py"), "--card", str(args.save)], 300,
                  note="the battle's spell banner (Spell: \"Lightning Bolt\"): laid out centred in its box on every vsync, and in one place, "
@@ -1592,7 +1596,7 @@ CHECKPOINT_SUITES = {
     "camera_stick_smoke", "camera_stick_menus_smoke", "field_heal_smoke", "editor_snap_smoke", "editor_roomload_smoke", "editor_roomload_auto_smoke", "room_browser_smoke", "room_entry_sound_smoke", "room_load_smoke", "determinism_smoke", "route_continuation_smoke", "ending_smoke", "stream_smoke",
     "light_actors_smoke", "fixture_lighting_smoke", "sky_smoke", "game_sky_smoke", "sky_native_smoke", "weather_native_smoke", "prims_native_smoke", "effects_world_smoke", "effects_world_attached_smoke", "effects_native_census_smoke", "weather_box_smoke", "bubbles_native_smoke", "glow_stability_smoke", "lighting_presets_smoke",
     "gi_lag_smoke", "texture_animation_smoke", "save_menu_smoke", "screen_owner_smoke", "scanline_sides_smoke", "ui_text_snap_smoke", "menu_open_scale_smoke", "menu_open_slide_smoke", "camera_stick_close_smoke", "camera_stick_sphere_smoke", "file_flash_smoke", "effect_opcode_smoke", "narrowed_2d_smoke", "range_disk_smoke", "weapon_slots_smoke", "ui_menus_smoke",
-    "ui_lines_smoke", "wire_sphere_smoke", "menu_tint_classic_smoke", "ui_text_smoke", "ui_text_columns_smoke", "menu_list_end_fade_smoke", "info_box_smoke", "menu_edges_smoke", "menu_edges_screens_smoke", "button_prompts_smoke", "button_roles_symbols_smoke", "coplanar_order_smoke", "actor_room_order_smoke", "atmosphere_smoke",
+    "ui_lines_smoke", "wire_sphere_smoke", "menu_tint_classic_smoke", "ui_text_smoke", "ui_text_columns_smoke", "menu_list_end_fade_smoke", "info_box_smoke", "menu_edges_smoke", "menu_edges_screens_smoke", "menu_edges_tour_smoke", "button_prompts_smoke", "button_roles_symbols_smoke", "coplanar_order_smoke", "actor_room_order_smoke", "atmosphere_smoke",
     "void_fog_smoke",
     "fog_sim_smoke", "fog_volume_smoke", "particles_smoke", "save_point_glow_smoke", "emissive_smoke", "emissive_colour_map_smoke", "ui_ashley_smoke", "ui_ashley_stability_smoke",
     "ui_equip_smoke",

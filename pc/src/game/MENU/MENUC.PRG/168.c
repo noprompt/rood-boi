@@ -2,6 +2,7 @@
 #include "pc/src/workshop_catalog.h"
 #include "pc/src/item_catalog.h"
 #include "pc/src/fixed_angle.h"
+#include "pc/src/widescreen.h"
 #include "168.h"
 #include "9258.h"
 #include "pc/src/game/BATTLE/BATTLE.PRG/146C.h"
@@ -31,9 +32,10 @@ static void _drawOk(int row, int brightness)
     pc_classic_ok_mark pcOk = { 175, row * 16 + 32, (vs_core_mathSineQ12(brightness * 8) >> 5) + 64 };
     PC_CLASSIC(PC_CLASSIC_SITE_OK_MARK, &pcOk, 0, 0, {
 #endif
+    PC_MENU_VIEW_LAYER(PC_LAYER_MENU_RIGHT, /* (beside the rows of the right-hand column: it holds their edge) */
     vs_battle_renderTextRawColor("OK", vs_getXY(175, row * 16 + 32),
         ((vs_core_mathSineQ12(brightness * 8) >> 5) + 64) * vs_getRGB888(1, 1, 1),
-        vs_scratch_menu()->orderingTable - 0xC);
+        vs_scratch_menu()->orderingTable - 0xC));
 #ifdef ROOD_PC
     });
 #endif

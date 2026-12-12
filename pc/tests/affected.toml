@@ -826,13 +826,13 @@ suites = ["studio_lights_smoke"]
 paths = ["pc/tests/studio_names_smoke.py", "pc/src/ui/item_names.*"]
 suites = ["studio_names_smoke"]
 
-# ---- classic menu pieces hold their 4:3 screen edge in 16:9 (menu_edges) ----
+# ---- classic menu pieces hold their 4:3 screen edge at any aspect ----
 [[rule]]
 paths = ["pc/src/menu_edges.h", "pc/src/widescreen.h", "pc/src/classic/classic_hook.h", "pc/src/game/MENU/**", "pc/plugins/rood.classic/**",
          "game/battle/draw_cursor.zig", "game/battle/vs_menu_updateTextBoxes.zig",
          "game/battle/vs_menu_frameworkUpdateMenuOverlay.zig", "pc/src/game/BATTLE/BATTLE.PRG/5BF94.c",
-         "pc/src/game/TITLE/**", "pc/src/hud/hud_bridge.c", "pc/tests/menu_edges_screens_smoke.py"]
-suites = ["menu_edges_smoke", "menu_edges_screens_smoke", "menu_open_slide_smoke", "battle_message_label_smoke", "quick_sort_smoke", "ui_items_smoke", "classic_hud_smoke"]
+         "pc/src/game/TITLE/**", "pc/src/hud/hud_bridge.c", "pc/tests/menu_edges_screens_smoke.py", "pc/tests/menu_edges_tour_smoke.py"]
+suites = ["menu_edges_smoke", "menu_edges_screens_smoke", "menu_edges_tour_smoke", "menu_open_slide_smoke", "battle_message_label_smoke", "quick_sort_smoke", "ui_items_smoke", "classic_hud_smoke"]
 
 # the shipped actor materials (characters and enemies): the tool that surveys, stacks and ships them, its picks, and the stand-in smoke
 [[rule]]

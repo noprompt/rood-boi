@@ -1073,7 +1073,7 @@ static void _pcFileElement(fileMenuElements_t* element)
         return;
     }
     memset(&record, 0, sizeof record);
-    record.edge = pc_menu_edges ? pc_classic_edge_code(layer) : 0;
+    record.edge = pc_classic_edge_code(layer);
     record.id = element - _fileMenuElements;
     record.inner = element->innertextBlendFactor;
     record.arrow = _pcArrowState ? *_pcArrowState : 0;
@@ -1175,7 +1175,7 @@ static void _pcFileMenuEnd(int framebuf)
 {
     if (!_pcFileMenuOn)
         return;
-    _pcFileMenu.hand_edge = pc_menu_edges ? pc_classic_edge_code(_pcHandLayer()) : 0;
+    _pcFileMenu.hand_edge = pc_classic_edge_code(_pcHandLayer());
     _pcFileMenu.x = framebuf != 0 ? 320 : 0;
     _pcFileMenu.cursor_xy = _selectCursorXy;
     _pcFileMenu.fade = _fileMenuScreenFade;
@@ -2901,7 +2901,7 @@ static void _drawPlayTime(void)
     if (time[3] >= 100) {
         *(int*)&time = 0;
         time[3] = 0;
-        vs_battle_renderTextRaw("1", 0xC800D8, vs_scratch_menu()->orderingTable - 0x14);
+        PC_MENU_VIEW_LAYER(PC_LAYER_MENU_RIGHT, vs_battle_renderTextRaw("1", 0xC800D8, vs_scratch_menu()->orderingTable - 0x14));
     } else {
         time[0] = ((((time[0] << 14) + vs_battle_keystreamBits(15)) * 5u) >> 14) / 3;
     }
@@ -2911,8 +2911,11 @@ static void _drawPlayTime(void)
         _playTime[9 - i * 3] = (digits >> 4) + 48;
         _playTime[10 - i * 3] = (digits & 0xF) + 48;
     }
-    vs_battle_renderTextRaw(_playTime, 0xC800E0, vs_scratch_menu()->orderingTable - 0x14);
-    vs_battle_renderTextRaw("PLAY    TIME", 0xBC00E0, vs_scratch_menu()->orderingTable - 0x14);
+    /* (the block beside the right-hand column's rows holds the right edge) */
+    PC_MENU_VIEW_LAYER(PC_LAYER_MENU_RIGHT, {
+        vs_battle_renderTextRaw(_playTime, 0xC800E0, vs_scratch_menu()->orderingTable - 0x14);
+        vs_battle_renderTextRaw("PLAY    TIME", 0xBC00E0, vs_scratch_menu()->orderingTable - 0x14);
+    });
 }
 
 #ifdef ROOD_PC

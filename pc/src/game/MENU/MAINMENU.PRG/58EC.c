@@ -14,13 +14,6 @@
 #ifdef ROOD_PC
 #include "pc/src/classic/classic_hook.h"
 #include "pc/src/menu_edges.h"
-/* menu_edges: the Data screens (MENU7: Save, Load, the file list) draw their stack of rows and their frame at once (DrawPrim, no ordering
- * table: pc/src/classic/classic_hook.h PC_CLASSIC_IMMEDIATE), which no packet range can anchor; the whole screen, its title and its rows
- * included, stays the game's, so its headers keep lining up. */
-int pc_menu_edges_held(void)
-{
-    return pc_menu_edges && (vs_battle_menuState.currentMenu & 0x3F) != 7;
-}
 #endif
 
 typedef struct {
@@ -457,7 +450,7 @@ static void _renderMenuCommand(void)
         PC_CLASSIC(PC_CLASSIC_SITE_MENU_COMMAND, &pcCommand, 0, 0, {
 #endif
     if (action != 0) {
-        PC_MENU_VIEW_LAYER(pc_menu_edges_held() ? PC_LAYER_MENU_RIGHT : PC_LAYER_DEFAULT, /* (the title ends 8 pixels from the screen's right edge) */
+        PC_MENU_VIEW_LAYER(PC_LAYER_MENU_RIGHT, /* (the title ends 8 pixels from the screen's right edge) */
             vs_battle_spriteItem(NULL, (1 << 8) | 128,
                 (312 - (menuActionRenderPostitions[action] & 0xFF)) | ((actionYPos - 4) << 16),
                 menuActionRenderPostitions[action],
@@ -1715,8 +1708,6 @@ pc_view_layer pc_menu_row_edge(int id, const void* item)
 {
     const vs_battle_menuItem_t* row = item;
     pc_view_layer edge;
-    if (!pc_menu_edges_held())
-        return PC_LAYER_DEFAULT;
     if (id < 0 || id >= 40) /* (a row of another array: no memory of where it rested) */
         return pc_menu_row_edge_of(row->state, row->x, row->w, row->targetPosition0, PC_LAYER_DEFAULT);
     edge = pc_menu_row_edge_of(row->state, row->x, row->w, row->targetPosition0, _rowEdgeRested[id]);
@@ -1736,8 +1727,6 @@ pc_view_layer pc_menu_cursor_edge(int x, int y)
 {
     const vs_battle_menuItem_t* row = vs_battle_menuItems;
     int best = -1, bestDistance = 1 << 30, i;
-    if (!pc_menu_edges_held())
-        return PC_LAYER_DEFAULT;
     if (_cursorHeld)
         return _cursorHeld;
     for (i = 0; i < 40; ++i, ++row) {

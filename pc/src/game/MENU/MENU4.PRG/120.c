@@ -896,7 +896,7 @@ static void _drawLimbLeaderLine(
      * stays centre-compressed, as before (PC_ANCHOR_CENTRE inside the list's range), and its label end moves out by what the list
      * does (anchored to the edge a point lands 160 / 3 game pixels further out than compressed about the centre). */
     {
-        int pcLabelEnd = labelX + (pc_menu_edges ? pc_view_half_extra(pc_view_n()) : 0);
+        int pcLabelEnd = labelX + pc_view_half_extra(pc_view_n());
         PC_MENU_VIEW_LAYER(PC_LAYER_MENU_CENTER, {
             int first = pc_frame_count();
             int kneeX = (short)temp_v0;

@@ -820,7 +820,7 @@ static void _pcMenuFCall(int op, int x, int y, int tex, int a, int b, P_CODE* co
 #define PC_MENUF_LAYER(layer, ...) \
     do { \
         pc_view_layer previous_layer = _pcMenuFLayer; \
-        _pcMenuFLayer = pc_menu_edges ? (layer) : PC_LAYER_DEFAULT; \
+        _pcMenuFLayer = (layer); \
         int first_item = pc_frame_count(); \
         __VA_ARGS__; \
         pc_frame_view_layer(first_item, _pcMenuFLayer); \

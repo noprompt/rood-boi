@@ -36,14 +36,13 @@ local M = { draw = {} }
 local S = rood.settings.get
 local function widescreen() return rood.hud.view() > 0 end -- (the view is wider than 4:3; the target rows' "edges" test)
 -- Anchors (place.anchor): "game" as the game's own 2D (16:9: centre-compressed, its bars stretched to the view's edges); "left",
--- "right", "centre": scaled about that edge of the view (the HUD); and for the classic menus (menu_edges, pc/src/menu_edges.h):
--- "edge_left", "edge_right": the edge the piece holds in 4:3 when menu_edges is on (else "game"); "edges": the edge the piece's own
+-- "right", "centre": scaled about that edge of the view (the HUD); and for the classic menus (pc/src/menu_edges.h):
+-- "edge_left", "edge_right": the edge the piece holds in 4:3; "edges": the edge the piece's own
 -- record names (a row's `edge`, the hand's: the same call the game's drawing makes), so both draw the same place.
-local menu_edges_on = true
 local function anch(a, edge)
-  if a == "edges" then return menu_edges_on and edge or "game" end
-  if a == "edge_left" then return menu_edges_on and "left" or "game" end
-  if a == "edge_right" then return menu_edges_on and "right" or "game" end
+  if a == "edges" then return edge end
+  if a == "edge_left" then return "left" end
+  if a == "edge_right" then return "right" end
   return a
 end
 
@@ -406,7 +405,7 @@ local function make_look()
     minimap = { max_turn = 256 },
     -- The OK mark beside a menu's last choice (MENUC _drawOk: Setup's Assemble, Gems, Combine; MENUD's top menu): the
     -- word at the game's place, in the grey of its pulse (`grey` times the level the game steps), in `layer`.
-    ok_mark = { place = { anchor = "game", dx = 0, dy = 0 }, word = "OK", grey = 0x010101, layer = -12 },
+    ok_mark = { place = { anchor = "edge_right", dx = 0, dy = 0 }, word = "OK", grey = 0x010101, layer = -12 },
     -- A misc item's discard amount (items1.h _discardMenu's picker, MENUD's copy): its three digits in the text boxes'
     -- font (`style`), right to left from the game's place, `step` apart, in the slot after unk8 (the printer's own).
     discard_count = { place = { anchor = "game", dx = 0, dy = 0 }, style = 5, step = 6 },
@@ -577,7 +576,7 @@ local function make_look()
   }
 end
 
-local SETTINGS = { "ui_text_edge_margin", "ui_text_word_space", "ui_text_descender_lift", "menu_edges",
+local SETTINGS = { "ui_text_edge_margin", "ui_text_word_space", "ui_text_descender_lift",
   "menu_fade_dip" }
 local look
 local fade_dip = 0.5 -- menu_fade plain: where in the fade the field is black (setting menu_fade_dip)
@@ -585,8 +584,6 @@ local chain_text = {} -- "$3 CHAINS" by count, made once (no string per frame)
 
 local function refresh()
   look = make_look()
-  local edges = S("menu_edges")
-  menu_edges_on = edges == nil or (edges ~= 0 and edges ~= false)
   fade_dip = S("menu_fade_dip") or 0.5
   M.look = look
   chain_text = {}

@@ -1,14 +1,14 @@
-/* Classic menu pieces hold the edge they hold in 4:3 (setting menu_edges, default on).
+/* Classic menu pieces hold the edge they hold in 4:3 (always, at any aspect).
  *
  * In 4:3 every piece of a classic menu is pinned to a screen edge: a row of the right-hand column ends at the screen's right
  * edge, the pointing hand sits beside it, the HP strip and the information box start at the left. In 16:9 the game's 2D is
  * compressed about the screen's centre and the bars that touch an edge are stretched out to the new one, so the text and the
- * counts of a row end up stranded in the middle of the stretched bar. With menu_edges each piece is scaled about the edge
+ * counts of a row end up stranded in the middle of the stretched bar. Each piece is scaled about the edge
  * it holds instead (PC_LAYER_MENU_LEFT / PC_LAYER_MENU_RIGHT), so it keeps its distance to that edge and a
  * panel and the rows that belong to it move together.
  *
  * Which edge a piece holds is placement DATA, read by the game's own drawing (view layers) and by the classic
- * look in Lua (rood.classic: look.menu_edges, `edge` of a row's record) alike, so the two draw the same place. For a row it
+ * look in Lua (rood.classic: `edge` of a row's record) alike, so the two draw the same place. For a row it
  * is the rule below on the row's resting extent in 4:3 pixels; a presenter (T2) reads the same function.
  *
  * Pure: no game headers, so the Lua binding (C++) includes it too. */
@@ -76,10 +76,8 @@ static inline pc_view_layer pc_menu_file_element_edge(int slot, int x, int w)
 }
 
 /* The edge of the row with this id (a copy of its record: pc/src/classic/classic_hook.h); remembers where it rests
- * (58EC.c). menu_edges off: PC_LAYER_DEFAULT. */
+ * (58EC.c). */
 pc_view_layer pc_menu_row_edge(int id, const void* item);
-/* menu_edges on and the screen drawn by ordering-table packets (not the Data screens: 58EC.c). */
-int pc_menu_edges_held(void);
 /* The edge the hand at (x, y) holds: that of the row it points at, else the extent rule. */
 pc_view_layer pc_menu_cursor_edge(int x, int y);
 /* The edge the hands drawn from now on hold (PC_LAYER_MENU_*), until 0: for a hand that points at no row (58EC.c). */
