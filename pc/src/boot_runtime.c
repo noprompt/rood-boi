@@ -1098,6 +1098,38 @@ static void pc_crash(int sig)
     signal(sig, SIG_DFL);
     raise(sig);
 }
+#if defined(__linux__) && defined(__x86_64__)
+/* The same with the fault's address, and the stack of the code that faulted (its instruction, then the frame-pointer chain from
+ * its frame): pc_crash's own stack is the signal handler's, which names neither. */
+static void pc_crash_info(int sig, siginfo_t* info, void* context)
+{
+    char line[160];
+    void* frames[64];
+    const ucontext_t* uc = context;
+    void** fp = (void**)uc->uc_mcontext.gregs[REG_RBP];
+    int n = 0;
+    int len = snprintf(line, sizeof line, "[crash] signal %d (%s) at battle frame %u, fault address %p\n", sig,
+        sig == SIGSEGV ? "segmentation fault" : sig == SIGFPE ? "arithmetic" : sig == SIGBUS ? "bus error" : "fatal", battle_frames,
+        info->si_addr);
+    write(2, line, len);
+    frames[n++] = (void*)uc->uc_mcontext.gregs[REG_RIP];
+    while (n < 64 && fp && ((uintptr_t)fp & 7) == 0) {
+        frames[n++] = fp[1];
+        void** next = fp[0];
+        if (next <= fp || (uintptr_t)next - (uintptr_t)fp > (1u << 20))
+            break;
+        fp = next;
+    }
+    write(2, "[stack]", 7);
+    for (int i = 0; i < n; i++) {
+        len = snprintf(line, sizeof line, " %p", frames[i]);
+        write(2, line, len);
+    }
+    write(2, "\n", 1);
+    signal(sig, SIG_DFL);
+    raise(sig);
+}
+#endif
 /* The game's stack: the game thread runs on a stack of its own at a fixed address (ROOD_STACK_BASE), which save states need. */
 static void run_game(void)
 {
@@ -1417,6 +1449,18 @@ int main(int argc, char** argv)
     signal(SIGFPE, pc_crash);
     signal(SIGILL, pc_crash);
     signal(SIGABRT, pc_crash); /* e.g. stack protector failures */
+#if defined(__linux__) && defined(__x86_64__)
+    {   /* (a fault in code: with its address and that code's stack) */
+        struct sigaction action = {0};
+        action.sa_sigaction = pc_crash_info;
+        action.sa_flags = SA_SIGINFO | SA_NODEFER;
+        sigemptyset(&action.sa_mask);
+        sigaction(SIGSEGV, &action, NULL);
+        sigaction(SIGBUS, &action, NULL);
+        sigaction(SIGFPE, &action, NULL);
+        sigaction(SIGILL, &action, NULL);
+    }
+#endif
     int window = 0, fast = 0, studio_app = 0, events_import = 0;
     {   /* rood-studio (rood_studio.c): this executable started as `rood-studio`, or with --rood-studio and the studio's own options */
         const char* name = strrchr(argv[0], '/');
