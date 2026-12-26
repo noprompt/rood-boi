@@ -503,6 +503,14 @@ def menu(out, card, hz, interp, modern, tag):
         r.measure("cursor down", lambda: (g.call("input", buttons=["down"], vsyncs=3), g.run(60)))
         r.measure("cursor held down", lambda: (g.call("input", buttons=["down"], vsyncs=30), g.run(60)))
         r.measure("enter submenu", lambda: (g.call("input", buttons=["circle"], vsyncs=3), g.run(60)))
+        if not modern:
+            # DATA in the save room, a save point: the room's picture is taken first, the menu's fade held over the field meanwhile
+            # (7e1e54b60), so the chooser's rows slide in after the burst above and the cursor waits for them (ui_data_smoke's open_data)
+            for _ in range(150):
+                if g.data("vs_battle_submenuStates[7]", 1)[0] == 6:
+                    break
+                g.run(2)
+            g.run(90)
         r.measure("submenu cursor", lambda: (g.call("input", buttons=["down"], vsyncs=3), g.run(60)))
         r.measure("back out", lambda: (g.call("input", buttons=["cross"], vsyncs=3), g.run(60)))
         r.measure("menu close", lambda: (g.call("input", buttons=["cross"], vsyncs=3), g.run(60)))
@@ -1073,9 +1081,11 @@ def actor_texture(out, card, hz, interp):
         r.close()
     if len(frames) < 74 or len(ticks) < 74:
         return {}
-    # The screen area around the orb, during the first eight atlas copies.
+    # The screen area around the orb, across its first eight atlas copies as one span. A window per copy (4 pairs, under the 4.8 images of a
+    # game frame at 144 Hz) caught the tick lane's one change only when it fell on the window's first pair: with the lanes meeting the
+    # display alike after a rewind, every change fell on the pair before and the lane read 0. Over 71 pairs the count is off by one at most.
     crop = (slice(170, 328), slice(132, 325))
-    copies = ((2, 7), (12, 16), (21, 26), (31, 36), (40, 45), (50, 55), (60, 64), (69, 74))
+    copies = [(2, 74)]
     return {"atlas": {"orb": effect_change_rate(frames, crop, copies, hz, 0.05),
                       "orb_tick": effect_change_rate(ticks, crop, copies, hz, 0.05)}}
 
@@ -1182,10 +1192,13 @@ def projected_ribbons(out, card, hz, interp):
     frames, ticks = images[0]
     if len(frames) < 188 or len(ticks) < 188:
         return {}
-    # A projected ribbon at the right edge, across one four-field game tick.
+    # A projected ribbon at the right edge, across its flight: ten four-field game ticks from the ribbons' arrival (image 33). One tick's
+    # images (9 pairs, under its 9.6) caught the tick lane's change only when it fell inside them, which the lanes' shared phase no longer
+    # gives; over 96 pairs the count is off by one at most.
     crop = (slice(300, 422), slice(800, 960))
-    return {"thunderburst": {"ribbon": effect_change_rate(frames, crop, [(178, 188)], hz, 0.05),
-                             "ribbon_tick": effect_change_rate(ticks, crop, [(178, 188)], hz, 0.05)}}
+    flight = [(33, 130)]
+    return {"thunderburst": {"ribbon": effect_change_rate(frames, crop, flight, hz, 0.05),
+                             "ribbon_tick": effect_change_rate(ticks, crop, flight, hz, 0.05)}}
 
 
 def main():
