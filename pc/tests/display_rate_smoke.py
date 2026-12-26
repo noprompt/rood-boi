@@ -145,7 +145,9 @@ def main():
             hp = results.get("hit strike", {}).get("enemy_hp") or [None, None]
             check(hp[0] is not None and hp[1] is not None and hp[1] < hp[0], f"hit: the attack landed (the Zombie's HP {hp[0]} -> {hp[1]})")
         if name == "field_palette_restore":
-            check(results["room palette restore"]["state_equal"], "room palette restore: game state and VRAM equal at the display's rate and at the game's")
+            restore = results["room palette restore"]
+            check(restore["state_equal"], "room palette restore: game state and VRAM equal at the display's rate and at the game's, at one vsync "
+                  f"(vsync, encoded, state, heap, overlays, vram: {restore['states']})")
         if args.table:
             for label, res in results.items():
                 row = {r: v.get("per_second", v.get("moves_per_second")) for r, v in res.items() if isinstance(v, dict)}

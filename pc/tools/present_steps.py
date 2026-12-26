@@ -796,6 +796,9 @@ def fades(out, card, hz, interp):
     return results
 
 
+RESTORE_HASH_AT = 200  # vsyncs from before the room palette restore's burst to its hash: past the close's 70 and burst's 60 at most
+
+
 @scene
 def field_palette_restore(out, card, hz, interp):
     """The room brightens when the field command menu closes after Items."""
@@ -811,6 +814,7 @@ def field_palette_restore(out, card, hz, interp):
             close_items, _ = items_out(g)
             close_items()
             g.run(40)
+            at = g.status()["vsync"]
             first = g.call("present_stats")["presents"]
             start = end = None
 
@@ -834,11 +838,18 @@ def field_palette_restore(out, card, hz, interp):
             crop = [f[f.shape[0]//4:3*f.shape[0]//4, f.shape[1]//8:f.shape[1]//2] for f in pictures]
             rate = hz if lane else FIELD_HZ
             results["on" if lane else "off"] = luma_series(crop, rate, span=(max(0, start - 3), end + 1))[0]
+            # The memory compared at one vsync in both lanes: burst runs game frames until its images are written, as many as the
+            # presents take to arrive (a busy machine, one more), so each lane is run on to the same vsync first.
+            now = g.status()["vsync"]
+            if now > at + RESTORE_HASH_AT:
+                raise RuntimeError(f"the room palette restore ran past its hash's vsync ({now - at} > {RESTORE_HASH_AT})")
+            g.run(at + RESTORE_HASH_AT - now)
             state = g.call("snapshot", action="hash")
-            states.append(tuple(state[k] for k in ("state", "heap", "overlays", "vram")))
+            states.append(tuple(state[k] for k in ("vsync", "encoded", "state", "heap", "overlays", "vram")))
         finally:
             r.close()
-    results["state_equal"] = len(states) == 2 and states[0] == states[1]
+    results["state_equal"] = len(states) == 2 and states[0] == states[1] and states[0][1] is True
+    results["states"] = states
     return {"room palette restore": results}
 
 
