@@ -4,6 +4,8 @@
 A panel of a window, a half-transparent rectangle and a gradient is set from a plugin's console in the field. Checks:
   - the panel is on the picture (a positive control: its rectangle differs from the one before it)
   - the frames with it are the same from frame to frame at rest (a held panel does not flicker)
+  - a panel's scroll rows (d.menu_item scroll 1 / 2: the game's arrows) drawn right after the field menu closes, the battle menu's
+    rows let go: the game runs on, and the rows draw their arrows (the panel's packets span more than the same rows without)
 Per-frame hashes of the panel's rectangle are written to $ROOD_PANEL_HASHES (a file), so two builds can be compared:
     ROOD_BINARY=old ... ; ROOD_BINARY=new ... ; diff the files.
 """
@@ -23,6 +25,15 @@ from card_fixtures import card_guard, default_save  # noqa: E402
 PANEL = ("local function draw(d) d.window(24, 24, 200, 90, 128) d.rect(40, 40, 80, 30, 0x2040A0, 0.5) "
          "d.gradient(40, 76, 120, 20, 0xFF0000, 0x0000FF) end "
          "rood.draw.panel(draw, { classic = true }) return true")
+
+
+def scroll_rows(scroll):
+    """Two list rows, the top one with the scroll-up arrow and the bottom one with the scroll-down (0: none)."""
+    up, down = (1, 2) if scroll else (0, 0)
+    return ("local function draw(d) "
+            f"d.menu_item{{x = 169, y = 60, w = 151, text = 'Upper', scroll = {up}}} "
+            f"d.menu_item{{x = 169, y = 150, w = 151, text = 'Lower', scroll = {down}}} end "
+            "rood.draw.panel(draw, { classic = true }) return true")
 
 
 def main():
@@ -83,6 +94,23 @@ def main():
             path = os.environ.get("ROOD_PANEL_HASHES")
             if path:
                 pathlib.Path(path).write_text("\n".join([before_wide] + wide) + "\n")
+            # The field menu opened and closed: its rows let go (vs_battle_menuItems null), then scroll rows drawn.
+            g.repl(op="eval", plugin="rood.classic", code="rood.draw.panel(nil) return true")
+            g.press("triangle", vsyncs=3, settle=40)
+            opened = bool(g.value("vs_battle_menuItems"))
+            g.press("triangle", vsyncs=3, settle=40)
+            closed = not g.value("vs_battle_menuItems")
+            check(opened and closed, f"the field menu's rows are made and let go (open: {opened}, closed: {closed})")
+            spans = {}
+            for scroll in (0, 1):
+                reply = g.repl(op="eval", plugin="rood.classic", code=scroll_rows(scroll))
+                check(reply.get("ok", True), f"the scroll rows ({scroll}) are set ({str(reply)[:80]})")
+                g.run(8)
+                packets = g.call("hud", action="stats")["panel_packets"]
+                spans[scroll] = packets["end"] - packets["start"]
+            alive = g.status().get("vsync") is not None
+            check(alive and spans[1] > spans[0] > 0, f"scroll rows with the battle menu's rows let go: drawn, with their arrows "
+                  f"(panel packets {spans[1]} bytes with the arrows, {spans[0]} without)")
         finally:
             g.close()
     return 1 if failures else 0

@@ -1697,10 +1697,17 @@ static void _renderScrollableRow(vs_battle_menuItem_t* menuItem)
     var_s3 = animState >> 2;
     var_s3 = scroll == 0 ? var_s3 - 5 : 1 - var_s3;
 
+#ifdef ROOD_PC
+    /* The arrow shows while none of the other rows slides (state 2 on). A plugin's row (d.menu_item) may draw with the battle menu's
+     * rows not allocated, as right after the field menu closes: none slides then. */
+#define _rowSliding(i) (vs_battle_menuItems != NULL && vs_battle_getMenuItem(i)->state >= 2)
+#else
+#define _rowSliding(i) (vs_battle_getMenuItem(i)->state >= 2)
+#endif
     if (menuItem->x == 0) {
 
         for (i = 32; i < 40; ++i) {
-            if (vs_battle_getMenuItem(i)->state >= 2) {
+            if (_rowSliding(i)) {
                 break;
             }
         }
@@ -1714,10 +1721,11 @@ static void _renderScrollableRow(vs_battle_menuItem_t* menuItem)
     } else {
 
         for (i = 0; i < 32; ++i) {
-            if (vs_battle_getMenuItem(i)->state >= 2) {
+            if (_rowSliding(i)) {
                 break;
             }
         }
+#undef _rowSliding
 
         if (i == 32) {
             vs_battle_spriteItem(before - 2, 128, vs_getXY_2(menuItem->x - 14, menuItem->y + var_s3),
