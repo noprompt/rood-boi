@@ -47,6 +47,9 @@ void pc_ui_upscale_reset(void);
 void pc_ui_upscale_draw_area(const int* clip);
 /* A presented image (internal resolution `scale`): the cache's clock, and its atlas made for the image's draws. */
 void pc_ui_upscale_frame(int scale);
+/* Whether the images at internal resolution `scale` take another atlas factor than the atlas has (the next image makes it afresh, every
+ * entry let go: what was drawn from the atlas, held text and recorded 2D draws, no longer samples their images). */
+int pc_ui_upscale_factor_moves(int scale);
 /* What the draw shaders multiply FLAG_UI offsets by: the atlas's factor
  * while MMPX is on, else 0 (nearest, whatever the primitives recorded). */
 int pc_ui_upscale_draw_factor(void);

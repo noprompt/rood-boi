@@ -593,10 +593,52 @@ static void destroy_targets(void)
     vk_image_destroy_later(&vk_hw.room_only);
     vk_image_destroy_later(&vk_hw.soft_depth);
 }
+/* Image `from` scaled whole into `to` (each at its own size: the same VRAM rectangle at two resolutions): a blit where both formats
+ * allow one, filtered when `filtered` and the format allows it (colour; a G-buffer's packed values are taken nearest). A depth image
+ * that cannot be blitted is cleared to the far plane instead (the frame that draws next clears it before it draws its surfaces). */
+static void scale_image(const vk_image* from, const vk_image* to, int filtered)
+{
+    if (!from->image || !to->image)
+        return;
+    VkFormatProperties source, target;
+    vkGetPhysicalDeviceFormatProperties(vk.gpu, from->format, &source);
+    vkGetPhysicalDeviceFormatProperties(vk.gpu, to->format, &target);
+    if ((source.optimalTilingFeatures & VK_FORMAT_FEATURE_BLIT_SRC_BIT) && (target.optimalTilingFeatures & VK_FORMAT_FEATURE_BLIT_DST_BIT)) {
+        const int linear_ok = filtered && from->aspect == VK_IMAGE_ASPECT_COLOR_BIT
+            && (source.optimalTilingFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT);
+        VkImageBlit blit = {
+            .srcSubresource = { from->aspect, 0, 0, 1 },
+            .srcOffsets = { { 0, 0, 0 }, { from->width, from->height, 1 } },
+            .dstSubresource = { to->aspect, 0, 0, 1 },
+            .dstOffsets = { { 0, 0, 0 }, { to->width, to->height, 1 } }
+        };
+        vkCmdBlitImage(vk_cmd(), from->image, VK_IMAGE_LAYOUT_GENERAL, to->image, VK_IMAGE_LAYOUT_GENERAL, 1, &blit,
+            linear_ok ? VK_FILTER_LINEAR : VK_FILTER_NEAREST);
+    } else if (to->aspect & VK_IMAGE_ASPECT_DEPTH_BIT) {
+        const VkClearDepthStencilValue far = { 1.0f, 0 };
+        const VkImageSubresourceRange range = { to->aspect, 0, 1, 0, 1 };
+        vkCmdClearDepthStencilImage(vk_cmd(), to->image, VK_IMAGE_LAYOUT_GENERAL, &far, 1, &range);
+    }
+}
+/* A target's colour, G-buffer and depth scaled into another's (scale_image). */
+static void scale_target(const vk_target* from, const vk_target* to, int colour)
+{
+    if (colour)
+        scale_image(&from->color, &to->color, 1);
+    scale_image(&from->normal, &to->normal, 0);
+    scale_image(&from->albedo, &to->albedo, 0);
+    scale_image(&from->shade, &to->shade, 0);
+    scale_image(&from->material, &to->material, 0);
+    scale_image(&from->depth, &to->depth, 0);
+}
 /* If allocation fails, cap both axes one step lower and retry. Only a
- * complete set of attachments is published. */
+ * complete set of attachments is published. The live target's picture is kept, scaled to the new resolution (the game's draws live
+ * only there: texture memory holds an older picture), and its translucent layer let go (a region pass makes it again). */
 int pc_vk_hw_resize(int* scale_x, int* scale_y)
 {
+    vk_target old = vk_hw.live;
+    memset(&vk_hw.live, 0, sizeof vk_hw.live);
+    destroy_layer(&old.layer);
     destroy_targets();
     vk_end_rendering();
     int limit = *scale_x > *scale_y ? *scale_x : *scale_y;
@@ -605,8 +647,12 @@ int pc_vk_hw_resize(int* scale_x, int* scale_y)
             *scale_x = limit;
         if (*scale_y > limit)
             *scale_y = limit;
-        if (make_targets(*scale_x, *scale_y))
+        if (make_targets(*scale_x, *scale_y)) {
+            scale_target(&old, &vk_hw.live, 1);
+            vk_barrier();
+            destroy_target(&old);
             return limit;
+        }
         fprintf(stderr, "[vk] cannot make %dx%d targets\n", *scale_x, *scale_y);
         destroy_targets();
     }
@@ -614,6 +660,7 @@ int pc_vk_hw_resize(int* scale_x, int* scale_y)
     memset(&replay_attachments, 0, sizeof replay_attachments);
     memset(&object_attachments, 0, sizeof object_attachments);
     memset(&object_replay_attachments, 0, sizeof object_replay_attachments);
+    destroy_target(&old);
     return 0;
 }
 
@@ -1566,9 +1613,41 @@ struct pc_vk_recorded_colour* pc_vk_hw_make_recorded_colour(int w, int h)
     return page;
 }
 
+/* The page was made in the target's colour format and at its resolution (the whole VRAM's at the target's scale). */
 int pc_vk_hw_recorded_colour_matches(const struct pc_vk_recorded_colour* page)
 {
-    return page && page->image.format == vk_hw.live.color.format;
+    return page && page->image.format == vk_hw.live.color.format && page->image.width == vk_hw.full_w
+        && page->image.height == vk_hw.full_h; /* (gpu_hw.c next_recorded_colour_page: a page is the whole VRAM high) */
+}
+
+/* The page, made at another resolution, scaled to the target's now: its colour image (the
+ * frame's opening, its captures and copies, at their VRAM places) and the opening's G-buffer and depth (scale_image). 0: not made
+ * (the page as it was, at the old resolution: it no longer matches). */
+int pc_vk_hw_rescale_recorded_colour(struct pc_vk_recorded_colour* page)
+{
+    if (!page || !page->image.image)
+        return 1;
+    vk_image colour = { 0 };
+    if (!vk_image_create(&colour, vk_hw.full_w, vk_hw.full_h, page->image.format,
+            VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT))
+        return 0;
+    vk_target opening = { 0 };
+    if (page->opening.depth.image && !make_target_attachments(&opening)) {
+        destroy_target(&opening);
+        vk_image_destroy_later(&colour);
+        return 0;
+    }
+    vk_end_rendering();
+    vk_barrier();
+    scale_image(&page->image, &colour, 1);
+    if (page->opening.depth.image)
+        scale_target(&page->opening, &opening, 0);
+    vk_barrier();
+    vk_image_destroy_later(&page->image);
+    destroy_target(&page->opening);
+    page->image = colour;
+    page->opening = opening;
+    return 1;
 }
 
 void pc_vk_hw_drop_recorded_colour(struct pc_vk_recorded_colour* page)

@@ -1597,6 +1597,7 @@ static void make_replay_target(void)
 typedef enum { FORGET_ALL, FORGET_KEEP_RECORDS } forget_kind;
 static void forget_recordings(forget_kind kind);
 static unsigned long long recordings_forgotten; /* forget_recordings: the replay's frames let go (render_stats) */
+static void cut_presented(void);
 static void open_first_recording(void);
 /* The native lists' own depth (occlusion of the packets drawn after them). */
 static void make_room_depth(void)
@@ -4860,6 +4861,9 @@ static void record_image_upload(int x, int y, int w, int h, const uint16_t* pixe
 static void record_image_colour(recorded_image_kind kind, int sx, int sy, int x, int y, int w, int h,
     uint64_t order);
 static void drop_recorded_images(void);
+#ifdef ROOD_VULKAN
+static int rescale_recorded_images(void);
+#endif
 static void copy_target_gl(GLuint from, GLuint to, int x0, int y0, int x1, int y1);
 
 static void upload_target_gl(GLuint fbo, int x, int y, int w, int h)
@@ -5280,9 +5284,7 @@ static int apply_scale(int scale_x, int scale_y)
     if (!pc_hw_active || (scale_x == pc_hw_scale_x && scale_y == pc_hw_scale))
         return pc_hw_scale;
     flush();
-    overlay_bake_all(); /* (into the old target: the game draws its text again) */
     ms_end();
-    drop_recorded_images();
 #ifdef ROOD_VULKAN
     if (pc_vk_on()) {
         occlusion_on = surface_valid = 0;
@@ -5292,8 +5294,20 @@ static int apply_scale(int scale_x, int scale_y)
         if (made < requested_max)
             scale_limit = made ? made : 1;
         pc_hw_scale_x = scale_x, pc_hw_scale = scale_y;
-        pc_hw_upload(0, 0, 1024, 512, NULL, PC_UPLOAD_TEXTURE, 0);
-        forget_recordings(FORGET_KEEP_RECORDS); /* (after the refill: the frame's opening holds it, under the records it keeps) */
+        /* The frames are kept: their draws are in VRAM units and replay at any scale, and the target (pc_vk_hw_resize) and their pages
+         * are scaled to the new one, so the picture on the display and the frames after it compose as before the change. The text held
+         * back stays held, in VRAM units too, and is drawn at the new resolution: drawn into the target here it was a draw of no frame,
+         * and the presents took it for one, a frame without the menu's records (the list of saves showed only the hand and the game's
+         * rows until the game drew again). They are let go when a page cannot be made, or when the 2D atlas takes another factor at the
+         * new scale (the next image makes it afresh: the frames' 2D draws and the held text sample it at their old places): the target
+         * takes the texture memory's picture (an older one: the game's draws live only in the target) with the held text drawn into it. */
+        if (!made || pc_ui_upscale_factor_moves(scale_y) || !rescale_recorded_images()) {
+            drop_recorded_images();
+            pc_hw_upload(0, 0, 1024, 512, NULL, PC_UPLOAD_TEXTURE, 0);
+            overlay_bake_all(); /* (sampling the atlas before the next image makes it afresh) */
+            forget_recordings(FORGET_KEEP_RECORDS); /* (after the refill: the frame's opening holds it, under the records it keeps) */
+        } else
+            cut_presented();
         widescreen_picture_again();
         /* (the texture store's versions moved by the change: 0, or every page and palette in use is read and filled again at once: 35 fills in the
          * next picture, after which a save point's column blinked out for seconds; resolution_switch_smoke.py) */
@@ -5301,6 +5315,8 @@ static int apply_scale(int scale_x, int scale_y)
         return scale_y;
     }
 #endif
+    overlay_bake_all(); /* (into the old target: the game draws its text again) */
+    drop_recorded_images();
     gl_DeleteFramebuffers(1, &target_fbo);
     gl_DeleteTextures(1, &target_texture);
     gl_DeleteFramebuffers(1, &copy_fbo);
@@ -6735,6 +6751,20 @@ static void release_recorded_images(recorded_image_store* store)
     *store = (recorded_image_store){ 0 };
 }
 
+#ifdef ROOD_VULKAN
+/* A resolution change (apply_scale): every recording's pages scaled to the new one (pc_vk_hw_rescale_recorded_colour). 0: one could
+ * not be made. */
+static int rescale_recorded_images(void)
+{
+    for (int i = 0; i < 3; ++i) {
+        const recorded_image_store* store = &recordings[i].observed;
+        for (size_t p = 0; p < store->image_page_count; ++p)
+            if (!pc_vk_hw_rescale_recorded_colour(store->image_pages[p].vk))
+                return 0;
+    }
+    return 1;
+}
+#endif
 static void drop_recorded_images(void)
 {
     for (int i = 0; i < 3; ++i)
@@ -11360,6 +11390,17 @@ void pc_hw_present_done(void)
     if (pc_lights_new_frame)
         pc_lights_new_frame();
 }
+/* What was presented from the frames before now is not used again: the kept frames are cut at the frame in progress (kept_frames.h),
+ * and no replay, cached image or restored picture carries over. */
+static void cut_presented(void)
+{
+    kept_cut = recording_serial, kept_cut_valid = 1;
+    rewind_presented = photo_restored = 0;
+    presenting_replay = 0;
+    force_replay = 1; /* (the replay target holds no picture of them) */
+    ui_image.valid = 0;
+    ui_overlay_selected = 0;
+}
 /* The frames recorded so far cannot be replayed (the target was made again at another resolution, the 2D atlas they sample started afresh, or
  * a restore put the game at another time): the frames closed are let go, and the frame in progress begins again here with the target as it
  * is now for its opening (open_recording), so it composes and replays like any other frame from its next draw on. Its draws so far are in
@@ -11368,11 +11409,7 @@ void pc_hw_present_done(void)
 static void forget_recordings(forget_kind kind)
 {
     ++recordings_forgotten;
-    kept_cut = recording_serial, kept_cut_valid = 1; /* (the frame in progress is cut: kept_frames.h) */
-    rewind_presented = photo_restored = 0;
-    presenting_replay = 0;
-    ui_image.valid = 0;
-    ui_overlay_selected = 0;
+    cut_presented();
     for (int i = 0; i < 3; i++) {
         recording* rec = &recordings[i];
         if (i == recording_index)

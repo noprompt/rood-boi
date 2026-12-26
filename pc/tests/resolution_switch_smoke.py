@@ -12,6 +12,13 @@
    within a scene (a battle intro, a letterbox): a lower need now waits `internal_resolution_hold` presents
    (up at once). With the hold at 40: after supersampling is switched off the scale stays for 20 presents and
    is lower after 160; switching it on again is at once.
+3. A change on DATA > LOAD's list of saves (the menu's backdrop, header, window and hand are records drawn over the game's frames
+   at each present) keeps the frames shown and their pictures, scaled to the new resolution: with the game paused, every present
+   after the change is the picture the screen settles to at the new scale (the game run on by 32 frames, a whole number of the
+   hand's moves: the list at rest shows the same picture 32 frames on), for each of 4 -> 2 -> 3 -> 4 (the 2D atlas keeps its
+   factor: 4, text drawn from the fonts). The change let the frames go and drew the text held over them into the target, a draw of no frame of the
+   game's that the presents took for the newest frame: 3 or 4 presents showed the game's own rows and the hand without the
+   menu's records, and before the frames were kept, an older DATA screen from the texture memory.
 Skipped (exit 77) on OpenGL and 32 bits."""
 import argparse
 import os
@@ -19,6 +26,8 @@ import pathlib
 import re
 import shutil
 import sys
+
+import numpy as np
 
 os.environ.setdefault("ROOD_ARCH", "64")
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -93,8 +102,44 @@ def main():
         check(g.call("graphics")["scale"] == low, f"...and is applied once it has held ({g.call('graphics')['scale']} after 170 presents)")
     finally:
         g.close()
+    run_list_of_saves(work / "list", pathlib.Path(args.card))
     print(f"resolution_switch_smoke: {'FAIL (%d failure(s))' % len(failures) if failures else 'ok'}")
     return 1 if failures else 0
+
+
+SETTLE = 32  # frames: a whole number of the list's hand moves (checked at rest)
+
+
+def run_list_of_saves(work, card):
+    """3. (ui_text_smoke's game and menu helpers: the list of saves reached from the save room.)"""
+    import ui_text_smoke as ui
+    work.mkdir(parents=True)
+    copy = work / "card1.mcd"
+    shutil.copyfile(card, copy)
+    game = ui.launch(work, copy, "list", {"ROOD_WINDOW": "1280x960", "ROOD_SCALE": "4"}, checkpoint="save_room")
+    try:
+        game.call("graphics", interpolate=True, present_rate=1, aa="off", ui_text="font", ui_text_overlay="auto")
+        game.run(14)
+        ui.list_of_saves(game, work, "list", frames=2)
+        rest = ui.present(game, work, "list-rest")
+        game.run(SETTLE)
+        moved = int(np.any(ui.present(game, work, "list-rest-on") != rest, axis=2).sum())
+        check(moved == 0, f"list of saves: at rest, the picture {SETTLE} frames on is the same (pixels differing: {moved})")
+        for scale in (2, 3, 4):
+            factor = game.call("ui_upscale")["factor"]
+            game.call("graphics", scale=scale)
+            shown = [ui.present(game, work, f"list-{scale}-{i}") for i in range(4)]  # (paused: the presents of one game frame)
+            game.run(SETTLE)
+            settled = ui.present(game, work, f"list-{scale}-settled")
+            check(game.call("graphics")["scale"] == scale and game.call("ui_upscale")["factor"] == factor == 4,
+                  f"list of saves: internal resolution {scale}, the atlas's factor kept ({factor})")
+            differ = [int(np.any(image != settled, axis=2).sum()) for image in shown]
+            check(max(differ) == 0, f"list of saves: each of the {len(shown)} presents after the change to {scale} is the settled "
+                  f"picture (pixels differing: {differ})")
+    finally:
+        game.close()
+    ui.log_clean(game, "list")
+    failures.extend(ui.failures)
 
 
 if __name__ == "__main__":

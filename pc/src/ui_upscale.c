@@ -258,6 +258,17 @@ void pc_ui_upscale_draw_area(const int* clip)
 }
 static int factor_for(int scale);
 static int make_atlas(int factor);
+/* The atlas factor the images at internal resolution `scale` draw with; 0: no atlas wanted. */
+static int wanted_factor(int scale)
+{
+    return PC_UI_DRAW_SETTING(text, pc_ui_text) || pc_button_prompts_active() || PC_UI_DRAW_SETTING(bubbles, pc_ui_bubbles)
+            || PC_UI_DRAW_SETTING(upscale, pc_ui_upscale) == PC_UI_MMPX ? factor_for(scale) : 0;
+}
+int pc_ui_upscale_factor_moves(int scale)
+{
+    const int want = wanted_factor(scale);
+    return want && atlas_factor && want != atlas_factor;
+}
 void pc_ui_upscale_frame(int scale)
 {
     if (debug < 0)
@@ -266,8 +277,7 @@ void pc_ui_upscale_frame(int scale)
     /* The atlas the image's draws sample, made before any of them asks (pc_ui_upscale_draw_factor): made by the first lookup instead,
      * a present that tested the factor before then drew its text in the glyphs' own cells, and the next one laid out, so the
      * picture depended on whether anything had drawn text before (a game resumed at a talk bubble had not; one booted had). */
-    int want = PC_UI_DRAW_SETTING(text, pc_ui_text) || pc_button_prompts_active() || PC_UI_DRAW_SETTING(bubbles, pc_ui_bubbles)
-            || PC_UI_DRAW_SETTING(upscale, pc_ui_upscale) == PC_UI_MMPX ? factor_for(scale) : 0;
+    int want = wanted_factor(scale);
     if (want && atlas_factor != want)
         make_atlas(want);
     if (PC_UI_DRAW_SETTING(text, pc_ui_text))
