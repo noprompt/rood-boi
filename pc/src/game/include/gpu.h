@@ -5,6 +5,7 @@
 #ifdef ROOD_PC
 #include "pc/src/upload_mode.h"
 #include "pc/src/frames.h" /* frames by id: what the game draws into and samples */
+#include "pc/src/images.h" /* images by name and handle */
 #endif
 
 /* Upload packed texture or palette words, or clear a rectangular drawing surface. `name` says what the upload is (the image table, T5:

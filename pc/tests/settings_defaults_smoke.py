@@ -11,7 +11,9 @@ is kept. With the title menu's game (no card needed):
  - after RPC settings save the file has the changed key and not the default one (a positive control: it had both before);
  - a key the user sets back to its default (ui_text_bubble_align centre) leaves the file at the next save, and a key moved off the
    default (ui_text_layout glyph) is written;
- - the keys the file must carry (aa, lighting_preset) are still written."""
+ - the keys the file must carry (aa, lighting_preset) are still written;
+ - a retired key an older build saved (save_picture_vram: the row pictures' place, now the host's) loads with no warning and
+   leaves the file at the next save."""
 import argparse
 import os
 import pathlib
@@ -43,7 +45,7 @@ def main():
     out = (pathlib.Path(args.out) if args.out else OUT / "settings_defaults").resolve()
     out.mkdir(parents=True, exist_ok=True)
     cfg = out / "settings.cfg"
-    cfg.write_text("ui_text_layout line\nui_text_bubble_align left\naa_downsample lanczos\n")
+    cfg.write_text("ui_text_layout line\nui_text_bubble_align left\naa_downsample lanczos\nsave_picture_vram 640 0\n")
     os.environ.pop("ROOD_SETTINGS", None)
     game = Game.launch(log=out / "game.log", extra_env={"ROOD_SETTINGS": str(cfg), "ROOD_WINDOW": "640x480"})
     try:
@@ -51,8 +53,12 @@ def main():
         check(game.call("graphics")["ui_text_bubble_align"] == "left", "the file's changed key loaded (ui_text_bubble_align left)")
         check(game.call("graphics")["ui_text_layout"] == "line", "the file's default-valued key loaded (ui_text_layout line)")
         check(game.call("graphics")["ui_text"] == "font", "ui_text is font with no key in the file (real typography is the default)")
+        log = (out / "game.log").read_text(errors="replace")
+        said = [line for line in log.splitlines() if "save_picture_vram" in line]
+        check(not said, f"the retired save_picture_vram loads without a word in the log ({said[:3]})")
         game.call("settings", action="save")
         saved = keys(cfg)
+        check("save_picture_vram" not in saved, "the retired save_picture_vram is not saved again")
         check(saved.get("ui_text_bubble_align") == "ui_text_bubble_align left", "the key that differs is kept")
         check("ui_text_layout" not in saved and "ui_text" not in saved, "a key at its default is not written (ui_text_layout line, ui_text font)")
         check("aa" in saved and "lighting_preset" in saved, "aa and lighting_preset are still written")

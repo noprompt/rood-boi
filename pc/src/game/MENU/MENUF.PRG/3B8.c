@@ -8,9 +8,12 @@
 #include "build/src/include/lbas.h"
 #include "build/src/include/asset_ids.h"
 #include "gpu.h"
-#include "texture_t.h"
 #define PC_LEAF_TABLE 1 /* (the leaves' items are placed in the frame's ordering table: menufLeaf.h) */
 #include "pc/src/game/menufLeaf.h"
+/* The leaves renderTextures.h defines (included further down), used before it. */
+static void _renderTextureFadeInTint(int, int, int, P_CODE[]);
+static void _renderTexturePopIn(int, int, int, P_CODE*);
+static void _renderTextureWipe(int, int, int, P_CODE*, int);
 #include <stdio.h>
 #include <libetc.h>
 #include "pc/src/game_random.h"
@@ -62,6 +65,8 @@ int vs_menuF_exec(u_char* state)
 #include "../unused_vertices.h"
 
 enum _disFileIndices { rankDis, timeDis, attackDis, iqDis, escDis };
+static void _disWriteSheet(int file, int sheet, TIM_IMAGE* tim);
+static void _disWritePalette(int file, TIM_IMAGE* tim, int colours);
 
 static vs_main_AssetFile const _disFiles[] = { { VS_RANK_DIS_ASSET, VS_RANK_DIS_SIZE },
     { VS_TIME_DIS_ASSET, VS_TIME_DIS_SIZE }, { VS_ATTACK_DIS_ASSET, VS_ATTACK_DIS_SIZE },
@@ -163,22 +168,14 @@ int _initCongratulationsScreen(void)
                 vs_battle_parseTim(timData + i * 0x8220, &tim);
 
                 if (tim.paddr != NULL) {
-                    tim.prect->x = 832 + i * 64;
-                    tim.prect->y = 256;
-                    tim.prect->h = 255;
-
-                    pc_texture_upload(tim.prect, tim.paddr, "end_screen.congratulations");
+                    _disWriteSheet(rankDis, i, &tim);
                 }
 
                 if (i == 0) {
                     if (tim.caddr != NULL) {
-                        tim.crect->x = 768;
-                        tim.crect->y = 511;
-                        tim.crect->w = 128;
-                        tim.crect->h = 1;
                         tim.caddr[0] = 0;
 
-                        pc_palette_upload(tim.crect, tim.caddr, "end_screen.congratulations_palette");
+                        _disWritePalette(rankDis, &tim, 128);
                     }
                 }
             }
@@ -302,21 +299,13 @@ int _initTimeAttackEnd(void)
             vs_battle_parseTim(timData, &tim);
 
             if (tim.paddr != NULL) {
-                tim.prect->x = 832;
-                tim.prect->y = 256;
-                tim.prect->h = 255;
-
-                pc_texture_upload(tim.prect, tim.paddr, "end_screen.time_attack_end");
+                _disWriteSheet(timeDis, 0, &tim);
             }
 
             if (tim.caddr != NULL) {
-                tim.crect->x = 768;
-                tim.crect->y = 511;
-                tim.crect->w = 160;
-                tim.crect->h = 1;
                 tim.caddr[0] = 0;
 
-                pc_palette_upload(tim.crect, tim.caddr, "end_screen.time_attack_end_palette");
+                _disWritePalette(timeDis, &tim, 160);
                 vs_main_memcpy(_clutBuf, tim.caddr, sizeof _clutBuf);
             }
 
@@ -418,22 +407,14 @@ int _initTimeAttackStart(void)
                 vs_battle_parseTim(timData + i * 0x8220, &tim);
 
                 if (tim.paddr != NULL) {
-                    tim.prect->x = 832 + i * 64;
-                    tim.prect->y = 256;
-                    tim.prect->h = 255;
-
-                    pc_texture_upload(tim.prect, tim.paddr, "end_screen.time_attack_start");
+                    _disWriteSheet(attackDis, i, &tim);
                 }
 
                 if (i == 0) {
                     if (tim.caddr != NULL) {
-                        tim.crect->x = 768;
-                        tim.crect->y = 511;
-                        tim.crect->w = 160;
-                        tim.crect->h = 1;
                         tim.caddr[0] = 0;
 
-                        pc_palette_upload(tim.crect, tim.caddr, "end_screen.time_attack_start_palette");
+                        _disWritePalette(attackDis, &tim, 160);
                     }
                 }
             }
@@ -584,140 +565,189 @@ enum disIndices {
     disIndexEsc0Chicken = 125,
 };
 
-#ifdef ROOD_PC
-/* texture_t.h declares _disMap extern; old GCC lets this static override it,
- * modern GCC does not, so the file-local table gets its own name on PC. */
-#define _disMap _menuF_disMap
-#endif
-static _texture_t _disMap[] = {
-    { 0, 0, 14, 20, getTPage(0, 0, 832, 256), getClut(768, 511) },
-    { 14, 0, 14, 20, getTPage(0, 0, 832, 256), getClut(768, 511) },
-    { 28, 0, 14, 20, getTPage(0, 0, 832, 256), getClut(768, 511) },
-    { 42, 0, 14, 20, getTPage(0, 0, 832, 256), getClut(768, 511) },
-    { 56, 0, 14, 20, getTPage(0, 0, 832, 256), getClut(768, 511) },
-    { 70, 0, 14, 20, getTPage(0, 0, 832, 256), getClut(768, 511) },
-    { 84, 0, 14, 20, getTPage(0, 0, 832, 256), getClut(768, 511) },
-    { 98, 0, 14, 20, getTPage(0, 0, 832, 256), getClut(768, 511) },
-    { 112, 0, 14, 20, getTPage(0, 0, 832, 256), getClut(768, 511) },
-    { 126, 0, 14, 20, getTPage(0, 0, 832, 256), getClut(768, 511) },
-    { 240, 16, 4, 8, getTPage(0, 0, 832, 256), getClut(768, 511) },
-    { 148, 4, 60, 16, getTPage(0, 0, 832, 256), getClut(768, 511) },
-    { 6, 24, 154, 16, getTPage(0, 0, 832, 256), getClut(768, 511) },
-    { 4, 44, 38, 18, getTPage(0, 0, 832, 256), getClut(768, 511) },
-    { 50, 44, 44, 18, getTPage(0, 0, 832, 256), getClut(768, 511) },
-    { 98, 44, 38, 18, getTPage(0, 0, 832, 256), getClut(768, 511) },
-    { 144, 44, 30, 18, getTPage(0, 0, 832, 256), getClut(768, 511) },
-    { 182, 44, 34, 18, getTPage(0, 0, 832, 256), getClut(768, 511) },
-    { 0, 64, 66, 22, getTPage(0, 0, 832, 256), getClut(768, 511) },
-    { 104, 70, 12, 12, getTPage(0, 0, 832, 256), getClut(768, 511) },
-    { 118, 70, 28, 14, getTPage(0, 0, 832, 256), getClut(768, 511) },
-    { 0, 88, 170, 22, getTPage(0, 0, 832, 256), getClut(768, 511) },
-    { 8, 118, 136, 24, getTPage(0, 0, 832, 256), getClut(768, 511) },
-    { 8, 150, 134, 24, getTPage(0, 0, 832, 256), getClut(768, 511) },
-    { 200, 82, 10, 10, getTPage(0, 0, 832, 256), getClut(768, 511) },
-    { 216, 82, 8, 6, getTPage(0, 0, 832, 256), getClut(768, 511) },
-    { 232, 82, 6, 12, getTPage(0, 0, 832, 256), getClut(768, 511) },
-    { 30, 12, 66, 24, getTPage(0, 0, 896, 256), getClut(768, 511) },
-    { 98, 12, 70, 24, getTPage(0, 0, 896, 256), getClut(768, 511) },
-    { 170, 12, 76, 24, getTPage(0, 0, 896, 256), getClut(768, 511) },
-    { 70, 36, 72, 24, getTPage(0, 0, 896, 256), getClut(768, 511) },
-    { 144, 36, 102, 24, getTPage(0, 0, 896, 256), getClut(768, 511) },
-    { 78, 60, 70, 24, getTPage(0, 0, 896, 256), getClut(768, 511) },
-    { 152, 60, 94, 24, getTPage(0, 0, 896, 256), getClut(768, 511) },
-    { 38, 84, 80, 24, getTPage(0, 0, 896, 256), getClut(768, 511) },
-    { 118, 84, 122, 24, getTPage(0, 0, 896, 256), getClut(768, 511) },
-    { 46, 108, 118, 24, getTPage(0, 0, 896, 256), getClut(768, 511) },
-    { 166, 108, 74, 24, getTPage(0, 0, 896, 256), getClut(768, 511) },
-    { 78, 132, 94, 24, getTPage(0, 0, 896, 256), getClut(768, 511) },
-    { 172, 132, 74, 24, getTPage(0, 0, 896, 256), getClut(768, 511) },
-    { 82, 156, 86, 24, getTPage(0, 0, 896, 256), getClut(768, 511) },
-    { 170, 156, 76, 24, getTPage(0, 0, 896, 256), getClut(768, 511) },
-    { 60, 180, 96, 24, getTPage(0, 0, 896, 256), getClut(768, 511) },
-    { 158, 180, 88, 24, getTPage(0, 0, 896, 256), getClut(768, 511) },
-    { 120, 204, 54, 24, getTPage(0, 0, 896, 256), getClut(768, 511) },
-    { 178, 204, 68, 24, getTPage(0, 0, 896, 256), getClut(768, 511) },
-    { 56, 228, 114, 24, getTPage(0, 0, 896, 256), getClut(768, 511) },
-    { 172, 228, 72, 24, getTPage(0, 0, 896, 256), getClut(768, 511) },
-    { 110, 12, 26, 24, getTPage(0, 0, 960, 256), getClut(768, 511) },
-    { 138, 12, 54, 24, getTPage(0, 0, 960, 256), getClut(768, 511) },
-    { 194, 12, 52, 24, getTPage(0, 0, 960, 256), getClut(768, 511) },
-    { 64, 36, 88, 24, getTPage(0, 0, 960, 256), getClut(768, 511) },
-    { 182, 36, 64, 24, getTPage(0, 0, 960, 256), getClut(768, 511) },
-    { 90, 60, 90, 24, getTPage(0, 0, 960, 256), getClut(768, 511) },
-    { 184, 60, 62, 24, getTPage(0, 0, 960, 256), getClut(768, 511) },
-    { 82, 84, 66, 24, getTPage(0, 0, 960, 256), getClut(768, 511) },
-    { 148, 84, 98, 24, getTPage(0, 0, 960, 256), getClut(768, 511) },
-    { 42, 108, 102, 24, getTPage(0, 0, 960, 256), getClut(768, 511) },
-    { 144, 108, 102, 24, getTPage(0, 0, 960, 256), getClut(768, 511) },
-    { 50, 132, 116, 24, getTPage(0, 0, 960, 256), getClut(768, 511) },
-    { 168, 132, 78, 24, getTPage(0, 0, 960, 256), getClut(768, 511) },
-    { 74, 156, 92, 24, getTPage(0, 0, 960, 256), getClut(768, 511) },
-    { 166, 156, 80, 24, getTPage(0, 0, 960, 256), getClut(768, 511) },
-    { 58, 180, 68, 24, getTPage(0, 0, 960, 256), getClut(768, 511) },
-    { 130, 180, 52, 24, getTPage(0, 0, 960, 256), getClut(768, 511) },
-    { 184, 180, 62, 24, getTPage(0, 0, 960, 256), getClut(768, 511) },
-    { 106, 204, 78, 24, getTPage(0, 0, 960, 256), getClut(768, 511) },
-    { 188, 204, 58, 24, getTPage(0, 0, 960, 256), getClut(768, 511) },
-    { 106, 228, 140, 24, getTPage(0, 0, 960, 256), getClut(768, 511) },
-    { 146, 2, 88, 14, getTPage(0, 0, 832, 256), getClut(896, 511) },
-    { 0, 24, 144, 24, getTPage(0, 0, 832, 256), getClut(864, 511) },
-    { 0, 48, 144, 24, getTPage(0, 0, 832, 256), getClut(864, 511) },
-    { 176, 78, 56, 18, getTPage(0, 0, 832, 256), getClut(800, 511) },
-    { 144, 16, 8, 8, getTPage(0, 0, 832, 256), getClut(800, 511) },
-    { 152, 16, 8, 8, getTPage(0, 0, 832, 256), getClut(800, 511) },
-    { 192, 18, 32, 20, getTPage(0, 0, 832, 256), getClut(800, 511) },
-    { 180, 38, 44, 20, getTPage(0, 0, 832, 256), getClut(800, 511) },
-    { 184, 58, 40, 20, getTPage(0, 0, 832, 256), getClut(800, 511) },
-    { 2, 72, 116, 20, getTPage(0, 0, 832, 256), getClut(832, 511) },
-    { 0, 96, 70, 20, getTPage(0, 0, 832, 256), getClut(832, 511) },
-    { 72, 96, 68, 20, getTPage(0, 0, 832, 256), getClut(832, 511) },
-    { 122, 72, 46, 20, getTPage(0, 0, 832, 256), getClut(832, 511) },
-    { 144, 96, 100, 20, getTPage(0, 0, 832, 256), getClut(832, 511) },
-    { 238, 4, 12, 16, getTPage(0, 0, 832, 256), getClut(768, 511) },
-    { 166, 20, 76, 18, getTPage(0, 0, 832, 256), getClut(832, 511) },
-    { 4, 32, 140, 24, getTPage(0, 0, 832, 256), getClut(896, 511) },
-    { 4, 56, 114, 24, getTPage(0, 0, 832, 256), getClut(896, 511) },
-    { 4, 80, 204, 24, getTPage(0, 0, 832, 256), getClut(896, 511) },
-    { 4, 104, 198, 24, getTPage(0, 0, 832, 256), getClut(896, 511) },
-    { 4, 128, 232, 24, getTPage(0, 0, 832, 256), getClut(896, 511) },
-    { 4, 152, 204, 24, getTPage(0, 0, 832, 256), getClut(896, 511) },
-    { 4, 176, 114, 24, getTPage(0, 0, 832, 256), getClut(896, 511) },
-    { 122, 56, 100, 24, getTPage(0, 0, 832, 256), getClut(896, 511) },
-    { 4, 200, 176, 24, getTPage(0, 0, 832, 256), getClut(896, 511) },
-    { 4, 227, 212, 28, getTPage(0, 0, 832, 256), getClut(864, 511) },
-    { 146, 180, 100, 18, getTPage(0, 0, 832, 256), getClut(800, 511) },
-    { 158, 14, 86, 106, getTPage(0, 0, 896, 256), getClut(768, 511) },
-    { 50, 14, 92, 106, getTPage(0, 0, 896, 256), getClut(768, 511) },
-    { 16, 14, 30, 106, getTPage(0, 0, 896, 256), getClut(768, 511) },
-    { 30, 132, 204, 106, getTPage(0, 0, 896, 256), getClut(768, 511) },
-    { 4, 227, 106, 28, getTPage(0, 0, 832, 256), getClut(768, 511) },
-    { 110, 227, 106, 28, getTPage(0, 0, 832, 256), getClut(768, 511) },
-    { 4, 120, 111, 30, getTPage(0, 0, 832, 256), getClut(768, 511) },
-    { 115, 120, 111, 30, getTPage(0, 0, 832, 256), getClut(768, 511) },
-    { 4, 150, 160, 24, getTPage(0, 0, 832, 256), getClut(768, 511) },
-    { 8, 176, 170, 24, getTPage(0, 0, 832, 256), getClut(768, 511) },
-    { 8, 200, 116, 24, getTPage(0, 0, 832, 256), getClut(768, 511) },
-    { 8, 8, 170, 20, getTPage(0, 0, 896, 256), getClut(896, 511) },
-    { 8, 28, 134, 20, getTPage(0, 0, 896, 256), getClut(896, 511) },
-    { 102, 48, 118, 20, getTPage(0, 0, 896, 256), getClut(896, 511) },
-    { 8, 48, 94, 20, getTPage(0, 0, 896, 256), getClut(896, 511) },
-    { 142, 28, 88, 20, getTPage(0, 0, 896, 256), getClut(896, 511) },
-    { 8, 68, 142, 20, getTPage(0, 0, 896, 256), getClut(896, 511) },
-    { 8, 88, 144, 20, getTPage(0, 0, 896, 256), getClut(896, 511) },
-    { 8, 108, 128, 20, getTPage(0, 0, 896, 256), getClut(896, 511) },
-    { 8, 128, 98, 20, getTPage(0, 0, 896, 256), getClut(896, 511) },
-    { 136, 108, 104, 20, getTPage(0, 0, 896, 256), getClut(896, 511) },
-    { 8, 148, 156, 20, getTPage(0, 0, 896, 256), getClut(896, 511) },
-    { 8, 168, 174, 20, getTPage(0, 0, 896, 256), getClut(896, 511) },
-    { 106, 128, 88, 20, getTPage(0, 0, 896, 256), getClut(896, 511) },
-    { 8, 188, 154, 20, getTPage(0, 0, 896, 256), getClut(896, 511) },
-    { 8, 208, 156, 20, getTPage(0, 0, 896, 256), getClut(896, 511) },
-    { 8, 228, 194, 20, getTPage(0, 0, 896, 256), getClut(896, 511) },
-    { 0, 0, 160, 24, getTPage(0, 0, 832, 256), getClut(864, 511) },
-    { 0, 24, 160, 24, getTPage(0, 0, 832, 256), getClut(864, 511) },
-    { 0, 48, 160, 24, getTPage(0, 0, 832, 256), getClut(832, 511) },
-    { 0, 72, 160, 24, getTPage(0, 0, 832, 256), getClut(832, 511) },
+/* A texture of the .DIS files' sheets: its texels (x, y, w, h) in its sheet (the file's page `sheet`, an image of its own), and the colour its
+ * CLUT starts at in the file's palette. */
+typedef struct {
+    char x;
+    char y;
+    char w;
+    char h;
+    u_char sheet;
+    u_char colour;
+} _disTexture_t;
+
+static _disTexture_t _disMap[] = {
+    { 0, 0, 14, 20, 0, 0 },
+    { 14, 0, 14, 20, 0, 0 },
+    { 28, 0, 14, 20, 0, 0 },
+    { 42, 0, 14, 20, 0, 0 },
+    { 56, 0, 14, 20, 0, 0 },
+    { 70, 0, 14, 20, 0, 0 },
+    { 84, 0, 14, 20, 0, 0 },
+    { 98, 0, 14, 20, 0, 0 },
+    { 112, 0, 14, 20, 0, 0 },
+    { 126, 0, 14, 20, 0, 0 },
+    { 240, 16, 4, 8, 0, 0 },
+    { 148, 4, 60, 16, 0, 0 },
+    { 6, 24, 154, 16, 0, 0 },
+    { 4, 44, 38, 18, 0, 0 },
+    { 50, 44, 44, 18, 0, 0 },
+    { 98, 44, 38, 18, 0, 0 },
+    { 144, 44, 30, 18, 0, 0 },
+    { 182, 44, 34, 18, 0, 0 },
+    { 0, 64, 66, 22, 0, 0 },
+    { 104, 70, 12, 12, 0, 0 },
+    { 118, 70, 28, 14, 0, 0 },
+    { 0, 88, 170, 22, 0, 0 },
+    { 8, 118, 136, 24, 0, 0 },
+    { 8, 150, 134, 24, 0, 0 },
+    { 200, 82, 10, 10, 0, 0 },
+    { 216, 82, 8, 6, 0, 0 },
+    { 232, 82, 6, 12, 0, 0 },
+    { 30, 12, 66, 24, 1, 0 },
+    { 98, 12, 70, 24, 1, 0 },
+    { 170, 12, 76, 24, 1, 0 },
+    { 70, 36, 72, 24, 1, 0 },
+    { 144, 36, 102, 24, 1, 0 },
+    { 78, 60, 70, 24, 1, 0 },
+    { 152, 60, 94, 24, 1, 0 },
+    { 38, 84, 80, 24, 1, 0 },
+    { 118, 84, 122, 24, 1, 0 },
+    { 46, 108, 118, 24, 1, 0 },
+    { 166, 108, 74, 24, 1, 0 },
+    { 78, 132, 94, 24, 1, 0 },
+    { 172, 132, 74, 24, 1, 0 },
+    { 82, 156, 86, 24, 1, 0 },
+    { 170, 156, 76, 24, 1, 0 },
+    { 60, 180, 96, 24, 1, 0 },
+    { 158, 180, 88, 24, 1, 0 },
+    { 120, 204, 54, 24, 1, 0 },
+    { 178, 204, 68, 24, 1, 0 },
+    { 56, 228, 114, 24, 1, 0 },
+    { 172, 228, 72, 24, 1, 0 },
+    { 110, 12, 26, 24, 2, 0 },
+    { 138, 12, 54, 24, 2, 0 },
+    { 194, 12, 52, 24, 2, 0 },
+    { 64, 36, 88, 24, 2, 0 },
+    { 182, 36, 64, 24, 2, 0 },
+    { 90, 60, 90, 24, 2, 0 },
+    { 184, 60, 62, 24, 2, 0 },
+    { 82, 84, 66, 24, 2, 0 },
+    { 148, 84, 98, 24, 2, 0 },
+    { 42, 108, 102, 24, 2, 0 },
+    { 144, 108, 102, 24, 2, 0 },
+    { 50, 132, 116, 24, 2, 0 },
+    { 168, 132, 78, 24, 2, 0 },
+    { 74, 156, 92, 24, 2, 0 },
+    { 166, 156, 80, 24, 2, 0 },
+    { 58, 180, 68, 24, 2, 0 },
+    { 130, 180, 52, 24, 2, 0 },
+    { 184, 180, 62, 24, 2, 0 },
+    { 106, 204, 78, 24, 2, 0 },
+    { 188, 204, 58, 24, 2, 0 },
+    { 106, 228, 140, 24, 2, 0 },
+    { 146, 2, 88, 14, 0, 128 },
+    { 0, 24, 144, 24, 0, 96 },
+    { 0, 48, 144, 24, 0, 96 },
+    { 176, 78, 56, 18, 0, 32 },
+    { 144, 16, 8, 8, 0, 32 },
+    { 152, 16, 8, 8, 0, 32 },
+    { 192, 18, 32, 20, 0, 32 },
+    { 180, 38, 44, 20, 0, 32 },
+    { 184, 58, 40, 20, 0, 32 },
+    { 2, 72, 116, 20, 0, 64 },
+    { 0, 96, 70, 20, 0, 64 },
+    { 72, 96, 68, 20, 0, 64 },
+    { 122, 72, 46, 20, 0, 64 },
+    { 144, 96, 100, 20, 0, 64 },
+    { 238, 4, 12, 16, 0, 0 },
+    { 166, 20, 76, 18, 0, 64 },
+    { 4, 32, 140, 24, 0, 128 },
+    { 4, 56, 114, 24, 0, 128 },
+    { 4, 80, 204, 24, 0, 128 },
+    { 4, 104, 198, 24, 0, 128 },
+    { 4, 128, 232, 24, 0, 128 },
+    { 4, 152, 204, 24, 0, 128 },
+    { 4, 176, 114, 24, 0, 128 },
+    { 122, 56, 100, 24, 0, 128 },
+    { 4, 200, 176, 24, 0, 128 },
+    { 4, 227, 212, 28, 0, 96 },
+    { 146, 180, 100, 18, 0, 32 },
+    { 158, 14, 86, 106, 1, 0 },
+    { 50, 14, 92, 106, 1, 0 },
+    { 16, 14, 30, 106, 1, 0 },
+    { 30, 132, 204, 106, 1, 0 },
+    { 4, 227, 106, 28, 0, 0 },
+    { 110, 227, 106, 28, 0, 0 },
+    { 4, 120, 111, 30, 0, 0 },
+    { 115, 120, 111, 30, 0, 0 },
+    { 4, 150, 160, 24, 0, 0 },
+    { 8, 176, 170, 24, 0, 0 },
+    { 8, 200, 116, 24, 0, 0 },
+    { 8, 8, 170, 20, 1, 128 },
+    { 8, 28, 134, 20, 1, 128 },
+    { 102, 48, 118, 20, 1, 128 },
+    { 8, 48, 94, 20, 1, 128 },
+    { 142, 28, 88, 20, 1, 128 },
+    { 8, 68, 142, 20, 1, 128 },
+    { 8, 88, 144, 20, 1, 128 },
+    { 8, 108, 128, 20, 1, 128 },
+    { 8, 128, 98, 20, 1, 128 },
+    { 136, 108, 104, 20, 1, 128 },
+    { 8, 148, 156, 20, 1, 128 },
+    { 8, 168, 174, 20, 1, 128 },
+    { 106, 128, 88, 20, 1, 128 },
+    { 8, 188, 154, 20, 1, 128 },
+    { 8, 208, 156, 20, 1, 128 },
+    { 8, 228, 194, 20, 1, 128 },
+    { 0, 0, 160, 24, 0, 96 },
+    { 0, 24, 160, 24, 0, 96 },
+    { 0, 48, 160, 24, 0, 64 },
+    { 0, 72, 160, 24, 0, 64 },
 };
+
+/* The images of the .DIS files (their pages and palette rows: pc/src/images.h), by file, and the file loaded last (each screen's
+ * _initMenu loads its own). The name tables are host memory, out of the overlay's saved statics. */
+static char const* const _disSheetNames[][3] __attribute__((section(".data.rood_host_names"))) = {
+    [rankDis] = { "end_screen.congratulations.0", "end_screen.congratulations.1", "end_screen.congratulations.2" },
+    [timeDis] = { "end_screen.time_attack_end.0" },
+    [attackDis] = { "end_screen.time_attack_start.0", "end_screen.time_attack_start.1" },
+    [iqDis] = { "end_screen.cube_puzzle_start.0", "end_screen.cube_puzzle_start.1" },
+    [escDis] = { "end_screen.cube_puzzle_quit.0" },
+};
+static char const* const _disPaletteNames[] __attribute__((section(".data.rood_host_names"))) = {
+    [rankDis] = "end_screen.congratulations_palette",
+    [timeDis] = "end_screen.time_attack_end_palette",
+    [attackDis] = "end_screen.time_attack_start_palette",
+    [iqDis] = "end_screen.cube_puzzle_start_palette",
+    [escDis] = "end_screen.cube_puzzle_quit_palette",
+};
+static int _disLoaded;
+
+/* The loaded file's sheet `sheet`. A texture of a page the file has not (a texture of another file's) names the first file's page there: the
+ * same place, so it draws what the game drew (what that place holds). */
+static pc_image _disSheet(int sheet)
+{
+    char const* name = _disSheetNames[_disLoaded][sheet];
+    return pc_image_named(name != NULL ? name : _disSheetNames[rankDis][sheet]);
+}
+static pc_image _disPalette(void) { return pc_image_named(_disPaletteNames[_disLoaded]); }
+/* A texture's page word with the blend mode, and its palette word `step` CLUTs on (renderTextures.h). */
+#define _disPage(id, blend) pc_image_page_word(_disSheet(_disMap[id].sheet), (blend))
+#define _disClut(id, step) pc_image_palette_word(_disPalette(), _disMap[id].colour + (step) * 16, 0)
+/* A loaded file's page `sheet` (its first 255 rows: the game's own height) and its palette row, `colours` long. */
+static void _disWriteSheet(int file, int sheet, TIM_IMAGE* tim)
+{
+    _disLoaded = file;
+    pc_image_write(pc_image_create(_disSheetNames[file][sheet], tim->prect->w, 255), 0, 0, tim->prect->w, 255, tim->paddr);
+}
+static void _disWritePalette(int file, TIM_IMAGE* tim, int colours)
+{
+    _disLoaded = file;
+    pc_image_write(pc_image_create(_disPaletteNames[file], colours, 1), 0, 0, colours, 1, tim->caddr);
+}
+/* The palette word of the CLUT `colour` colours into the loaded file's palette. */
+static u_short _disColours(int colour) { return pc_image_palette_word(_disPalette(), colour, 0); }
 
 /**
  * First element == word count, followed by indices into pages 1 and 2 of RANK.DIS
@@ -808,8 +838,8 @@ static void _pcMenuFCall(int op, int x, int y, int tex, int a, int b, P_CODE* co
         c->v = _disMap[tex].y;
         c->w = _disMap[tex].w;
         c->h = _disMap[tex].h;
-        c->tpage = _disMap[tex].tpage;
-        c->clut = _disMap[tex].clut;
+        c->tpage = _disPage(tex, 0);
+        c->clut = _disClut(tex, 0);
     }
     c->x = x;
     c->y = y;
@@ -1276,7 +1306,7 @@ void _renderCourse(int x, int y, int timer)
         new_var = x + 12;
 
         _renderTextureFadeInClut(new_var + _disMap[disIndexAttack0Course].w, y - 1,
-            vs_main_stateFlags.timeAttackBoss + 1, timer, 0x7FF4);
+            vs_main_stateFlags.timeAttackBoss + 1, timer, 64);
     }
 }
 
@@ -1350,7 +1380,6 @@ void _renderStartCountdown(int x, int y, int timer)
 
 void _pulseTimeAttackEnd(int arg0)
 {
-    RECT rect;
     int var_a1;
     int r;
     int g;
@@ -1381,15 +1410,12 @@ void _pulseTimeAttackEnd(int arg0)
         _clutBuf[128 + i] = (new_var4 | new_var3) | (_clutBuf[32 + i] & 0x8000);
     }
 
-    setRECT(&rect, 768, 511, 160, 1);
-
-    pc_palette_upload(&rect, (u_long*)_clutBuf, "end_screen.time_attack_end_palette");
+    pc_image_write(_disPalette(), 0, 0, 160, 1, _clutBuf);
     PC_NOTE_PULSE(arg0, 32, 96);
 }
 
 void _pulseCubePuzzleEnd(int arg0)
 {
-    RECT rect;
     int var_a1;
     int b;
     int var_a2;
@@ -1420,9 +1446,7 @@ void _pulseCubePuzzleEnd(int arg0)
         _clutBuf[128 + i] = (new_var4 | new_var3) | (_clutBuf[96 + i] & 0x8000);
     }
 
-    setRECT(&rect, 768, 511, 160, 1);
-
-    pc_palette_upload(&rect, (u_long*)_clutBuf, "end_screen.cube_puzzle_end_palette");
+    pc_image_write(_disPalette(), 0, 0, 160, 1, _clutBuf);
     PC_NOTE_PULSE(arg0, 96, 64);
 }
 
@@ -1926,11 +1950,11 @@ void _renderAllStoredTimes(int x, int y, int timer)
 
     for (i = 0; i < 3; ++i) {
 
-        var_s3 = getClut(800, 511);
+        var_s3 = 32;
         isNewRecord = _newTimeSlot == i;
 
         if (isNewRecord != 0) {
-            var_s3 = getClut(896, 511);
+            var_s3 = 128;
         }
 
         _renderTime(x - 84, y + i * 20 + 2, timer,
@@ -1946,7 +1970,7 @@ void _renderAllStoredTimes(int x, int y, int timer)
 void _renderStoredTime(int x, int y, int slot, int timer)
 {
     int isCurrentTime;
-    int clut;
+    int colour;
 
     if (timer < 0) {
         timer = 0;
@@ -1957,10 +1981,10 @@ void _renderStoredTime(int x, int y, int slot, int timer)
     }
 
     isCurrentTime = _newTimeSlot == slot;
-    clut = getClut(800, 511);
+    colour = 32;
 
     if (isCurrentTime != 0) {
-        clut = getClut(896, 511);
+        colour = 128;
     }
 
     _renderTime(x - 84, y + (slot * 20) + 2, timer,
@@ -1968,12 +1992,12 @@ void _renderStoredTime(int x, int y, int slot, int timer)
             .time,
         isCurrentTime);
     _renderTextureFadeInClut((x - _disMap[slot + disIndexTime0First].w) - 88,
-        y + (slot * 20), slot + disIndexTime0First, timer, clut);
+        y + (slot * 20), slot + disIndexTime0First, timer, colour);
 }
 
 void _renderTextureFadeIn(int x, int y, int texIndex, int brightness)
 {
-    _texture_t* texture;
+    _disTexture_t* texture;
     pc_item* poly;
 
     PC_MENUF_CALL(FADE, x, y, texIndex, brightness, 0, NULL);
@@ -1988,21 +2012,22 @@ void _renderTextureFadeIn(int x, int y, int texIndex, int brightness)
 
     if (brightness < 8) {
         _leafRgb(poly, 0, brightness * 16, brightness * 16, brightness * 16);
-        poly->mode = texture->tpage | getTPage(0, semiTransparencyFull, 0, 0);
-        poly->clut = texture->clut + 1;
+        poly->mode = _disPage(texIndex, semiTransparencyFull);
+        poly->clut = _disClut(texIndex, 1);
     } else {
         _leafRgb(poly, 0, 128, 128, 128);
-        poly->mode = texture->tpage;
-        poly->clut = texture->clut;
+        poly->mode = _disPage(texIndex, 0);
+        poly->clut = _disClut(texIndex, 0);
     }
 }
 
-void _renderTextureFadeInClut(int x, int y, int texIndex, int brightness, int clut)
+/* (colour: where its CLUT starts in the loaded file's palette) */
+void _renderTextureFadeInClut(int x, int y, int texIndex, int brightness, int colour)
 {
-    _texture_t* texture;
+    _disTexture_t* texture;
     pc_item* poly;
 
-    PC_MENUF_CALL(FADE_CLUT, x, y, texIndex, brightness, clut, NULL);
+    PC_MENUF_CALL(FADE_CLUT, x, y, texIndex, brightness, _disColours(colour), NULL);
 
     if (brightness <= 0) {
         return;
@@ -2014,12 +2039,12 @@ void _renderTextureFadeInClut(int x, int y, int texIndex, int brightness, int cl
 
     if (brightness < 8) {
         _leafRgb(poly, 0, brightness * 16, brightness * 16, brightness * 16);
-        poly->mode = texture->tpage | getTPage(0, semiTransparencyFull, 0, 0);
-        poly->clut = clut + 1;
+        poly->mode = _disPage(texIndex, semiTransparencyFull);
+        poly->clut = _disColours(colour + 16);
     } else {
         _leafRgb(poly, 0, 128, 128, 128);
-        poly->mode = texture->tpage;
-        poly->clut = clut;
+        poly->mode = _disPage(texIndex, 0);
+        poly->clut = _disColours(colour);
     }
 }
 
@@ -2036,10 +2061,10 @@ void _renderTime(int x, int y, int timer, int time, int isNewRecord)
             buf, "%02d%02d%02d", (time >> 0x10) & 0xFF, (time >> 8) & 0xFF, time & 0xFF);
     }
 
-    s2 = getClut(800, 511);
+    s2 = 32;
 
     if (isNewRecord != 0) {
-        s2 = getClut(896, 511);
+        s2 = 128;
     }
 
     for (i = 0; i < 6; ++i) {
@@ -2150,12 +2175,12 @@ void _renderStatWheel(int x, int y, int timer, int arg3)
             temp = (char)_buffReelSelection / 16;
 
             _renderTextureFadeInClut(x, y - 1, _buffReels[_buffReelIndex][temp].stat,
-                timer, getClut(800, 511));
+                timer, 32);
 
             x += _disMap[_buffReels[_buffReelIndex][temp].stat].w;
 
             _renderTextureFadeInClut(
-                x, y + 4, disIndexRank0Plus, timer, getClut(800, 511));
+                x, y + 4, disIndexRank0Plus, timer, 32);
 
             x += _disMap[24].w;
 
@@ -2165,7 +2190,7 @@ void _renderStatWheel(int x, int y, int timer, int arg3)
 
             for (j = 0; j < len; ++j) {
                 _renderTextureFadeInClut(
-                    x, y - 1, buf[j] - '0', timer, getClut(800, 511));
+                    x, y - 1, buf[j] - '0', timer, 32);
                 x += 0xC;
             }
         }
@@ -2231,8 +2256,9 @@ static void _renderPressButtonPromptDraw(int x, int y, int arg2, int arg3)
 
 #include "pc/src/game/renderTextures.h"
 
-/* One line of the stat wheel's picture: its texels' row texY, with the CLUT and blend given (-1: the page's own). */
-static void _wheelLine(int x, int y, int texY, int texId, int brightness, int clut, int blend)
+/* One line of the stat wheel's picture: its texels' row texY, with the CLUT `colour` colours into the palette and the blend given (-1: the
+ * page's own). */
+static void _wheelLine(int x, int y, int texY, int texId, int brightness, int colour, int blend)
 {
     pc_item* poly = _leafItem(PC_ITEM_POLY, 4, PC_ITEM_TEXTURED | PC_ITEM_SEMI);
     poly->x[0] = (short)x, poly->y[0] = (short)y;
@@ -2244,8 +2270,8 @@ static void _wheelLine(int x, int y, int texY, int texId, int brightness, int cl
     poly->u[2] = (unsigned char)_disMap[texId].x, poly->v[2] = (unsigned char)(texY + 1);
     poly->u[3] = (unsigned char)(_disMap[texId].x + _disMap[texId].w), poly->v[3] = (unsigned char)(texY + 1);
     _leafRgb(poly, 0, brightness, brightness, brightness);
-    poly->clut = (unsigned short)clut;
-    poly->mode = blend >= 0 ? _disMap[texId].tpage | getTPage(0, blend, 0, 0) : _disMap[texId].tpage;
+    poly->clut = _disColours(colour);
+    poly->mode = _disPage(texId, blend >= 0 ? blend : 0);
 }
 
 void _renderAnimatedStatWheel(int x, int y, int texId)
@@ -2265,8 +2291,8 @@ void _renderAnimatedStatWheel(int x, int y, int texId)
                 brightness = 0;
             }
 
-            _wheelLine(x, y, texY, texId, brightness, getClut(816, 511), semiTransparencyFull);
-            _wheelLine(x, y, texY, texId, brightness, getClut(816, 511), semiTransparencySubtract);
+            _wheelLine(x, y, texY, texId, brightness, 48, semiTransparencyFull);
+            _wheelLine(x, y, texY, texId, brightness, 48, semiTransparencySubtract);
 
         } else if (y >= 206) {
 
@@ -2276,11 +2302,11 @@ void _renderAnimatedStatWheel(int x, int y, int texId)
                 brightness = 0;
             }
 
-            _wheelLine(x, y, texY, texId, brightness, getClut(816, 511), semiTransparencyFull);
-            _wheelLine(x, y, texY, texId, brightness, getClut(816, 511), semiTransparencySubtract);
+            _wheelLine(x, y, texY, texId, brightness, 48, semiTransparencyFull);
+            _wheelLine(x, y, texY, texId, brightness, 48, semiTransparencySubtract);
 
         } else {
-            _wheelLine(x, y, texY, texId, 128, getClut(800, 511), -1);
+            _wheelLine(x, y, texY, texId, 128, 32, -1);
         }
     }
 }
@@ -2325,22 +2351,14 @@ int _initCubePuzzleStart(void)
                 vs_battle_parseTim(_iqDisData + i * 0x8220, &tim);
 
                 if (tim.paddr != NULL) {
-                    tim.prect->x = 0x340 + i * 0x40;
-                    tim.prect->y = 0x100;
-                    tim.prect->h = 0xFF;
-
-                    pc_texture_upload(tim.prect, (u_long*)tim.paddr, "end_screen.cube_puzzle_start");
+                    _disWriteSheet(iqDis, i, &tim);
                 }
 
                 if (i == 0) {
                     if (tim.caddr != NULL) {
-                        tim.crect->x = 0x300;
-                        tim.crect->y = 0x1FF;
-                        tim.crect->w = 0xA0;
-                        tim.crect->h = 1;
                         tim.caddr[0] = 0;
 
-                        pc_palette_upload(tim.crect, tim.caddr, "end_screen.cube_puzzle_start_palette");
+                        _disWritePalette(iqDis, &tim, 160);
                         vs_main_memcpy(_clutBuf, tim.caddr, sizeof _clutBuf);
                     }
                 }
@@ -2422,21 +2440,13 @@ int _initCubePuzzleQuit(void)
                 vs_battle_parseTim(_escDisData + i * 0x8220, &tim);
 
                 if (tim.paddr != NULL) {
-                    tim.prect->x = 832 + i * 64;
-                    tim.prect->y = 256;
-                    tim.prect->h = 255;
-
-                    pc_texture_upload(tim.prect, (u_long*)tim.paddr, "end_screen.cube_puzzle_quit");
+                    _disWriteSheet(escDis, i, &tim);
                 }
 
                 if ((i == 0) && (tim.caddr != NULL)) {
-                    tim.crect->x = 768;
-                    tim.crect->y = 511;
-                    tim.crect->w = 160;
-                    tim.crect->h = 1;
                     *tim.caddr = 0;
 
-                    pc_palette_upload(tim.crect, tim.caddr, "end_screen.cube_puzzle_quit_palette");
+                    _disWritePalette(escDis, &tim, 160);
                     vs_main_memcpy(_clutBuf, tim.caddr, sizeof _clutBuf);
                 }
             }
@@ -3042,7 +3052,7 @@ int _pcExecMenu(void)
     _pcMenuFOn = 0;
     /* The end screens' pulse at the display's rate: the sprites that read the pulsed CLUTs as screen art, their palette made between the two
      * frames' weights (gpu_hw.c draw_screen_art); the game's upload stays for its own picture. */
-    pc_frame_screen_art_ramp(first, pc_frame_count(), PC_UI_ART_MENUF_PULSE, getClut(896, 511));
+    pc_frame_screen_art_ramp(first, pc_frame_count(), PC_UI_ART_MENUF_PULSE, _disColours(128));
     if (pc_classic_immediate_site)
         pc_classic_immediate_site(PC_CLASSIC_SITE_MENUF_LOAD, &load);
     return ret;

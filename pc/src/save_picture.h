@@ -3,6 +3,7 @@
  * (save_picture* keys: the settings RPC, the developer overlay's Saves panel). */
 #ifndef ROOD_SAVE_PICTURE_H
 #define ROOD_SAVE_PICTURE_H
+#include "images.h"
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -19,7 +20,6 @@ extern float pc_save_picture_zoom;   /* 1: the widest such frame the view holds;
 extern float pc_save_picture_dx, pc_save_picture_dy; /* the frame's place in the room for the view, -1..1 */
 extern float pc_save_picture_light_radius;   /* world units around the save point's sigil within which its baked light is left out of the capture */
 extern float pc_save_picture_light_strength; /* 0..1: how much of it (1: the floor there takes the room's own floor colour) */
-extern int pc_save_picture_vram[2];  /* where the rows' small pictures are put in VRAM (x, y: a 128 x 96 area) */
 
 /* The row pictures: this many small pictures at a time (one per list row element), each 64 x 32 15-bit texels
  * the file element draws as a sprite. */
@@ -73,8 +73,15 @@ int pc_save_picture_show_pending(int cell);
 void pc_save_picture_hide(int cell);
 #define PC_SAVE_PICTURE_CLUT(cell) (0x8000 | (cell))
 
-/* Where the cell is in VRAM: its texture page word's low bits (page x, 15-bit), u and v of its first texel. */
-void pc_save_picture_cell(int cell, int* xy, int* page, int* u, int* v);
+/* The row pictures' image (pc/src/images.h: 2 x 3 cells of 64 x 32), cell `cell`'s place in it, and the cell's page word (its depth bits
+ * included) and first texel's u, v for a draw. */
+#define PC_SAVE_PICTURES "card.save_pictures"
+static inline int pc_save_picture_cell_x(int cell) { return (cell & 1) * PC_SAVE_PICTURE_W; }
+static inline int pc_save_picture_cell_y(int cell) { return (cell >> 1) * PC_SAVE_PICTURE_H; }
+static inline unsigned short pc_save_picture_cell_page(int cell, int* u, int* v)
+{
+    return pc_image_page_word_at(pc_image_named(PC_SAVE_PICTURES), pc_save_picture_cell_x(cell), pc_save_picture_cell_y(cell), 0, u, v);
+}
 
 #ifdef __cplusplus
 }

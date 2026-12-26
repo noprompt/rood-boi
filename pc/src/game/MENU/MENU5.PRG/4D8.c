@@ -25,6 +25,7 @@
 #include "build/src/include/lbas.h"
 #include "build/src/include/asset_ids.h"
 #include "gpu.h"
+#include "pc/src/game/interfaceImages.h"
 #include "pc/src/game/menuItem.h"
 #include "pc/src/game/spriteItem.h"
 #include <libetc.h>
@@ -156,7 +157,7 @@ static void _renderDefaultIcon(int id, int xy, int brightness, u_long* nextPrim)
 {
     /* (its colour: the brightness word, a full colour as the map's icon sets it) */
     vs_battle_spriteColor(vs_battle_spriteItem(nextPrim, 128, xy, vs_getWH(16, 16), VS_SPRITE_PAGE,
-                              ((id + 4) << 4) | (getClut(976, 223) << 16) | 0x8000),
+                              ((id + 4) << 4) | (vs_fontClut(2, 16, 0) << 16) | 0x8000),
         (int)brightness, 0);
 }
 
@@ -2319,7 +2320,7 @@ static void _renderIcon(int id, int x, int y)
 {
     RECT* icon = &_iconRects[id];
 
-    vs_menu_ft4(7, 0, getTPage(0, 0, 768, 0), getClut(848, 223), 0, 1, 0, vs_getXY(x - icon->w / 2, y),
+    vs_menu_ft4(7, 0, vs_iconsPage(0), vs_fontClut(0, 16, 0), 0, 1, 0, vs_getXY(x - icon->w / 2, y),
         vs_getXY(icon->w + (x - icon->w / 2), y), vs_getXY(x - icon->w / 2, y + 8), vs_getXY(icon->w + (x - icon->w / 2), y + 8),
         icon->x | (icon->y << 8), (icon->x + icon->w) | (icon->y << 8), icon->x | ((icon->y + 8) << 8),
         (icon->x + icon->w) | ((icon->y + 8) << 8));
@@ -2337,7 +2338,7 @@ static void vs_menu_mapDrawDoorStateMarker(int x, int y, int id)
 
     temp = s6 & 0x7F;
 
-    vs_menu_ft4(7, 0, getTPage(0, 0, 768, 0), getClut(976, 223), 0, 1, 0, vs_getXY(x - (rect0->w / 2), y),
+    vs_menu_ft4(7, 0, vs_iconsPage(0), vs_fontClut(2, 16, 0), 0, 1, 0, vs_getXY(x - (rect0->w / 2), y),
         vs_getXY(rect0->w + (x - rect0->w / 2), y), vs_getXY(x - (rect0->w / 2), rect0->h + y),
         vs_getXY(rect0->w + (x - rect0->w / 2), rect0->h + y), rect0->x | (rect0->y << 8),
         (rect0->x + rect0->w) | (rect0->y << 8), rect0->x | ((rect0->y + rect0->h) << 8),
@@ -2346,7 +2347,7 @@ static void vs_menu_mapDrawDoorStateMarker(int x, int y, int id)
     y += rect0->h;
     rect1 = &vs_menu_mapDoorMarkerLowerRects[id];
 
-    vs_menu_ft4(7, 0, getTPage(0, 0, 768, 0), getClut(864, 223), 0, 1, 0, vs_getXY(x - (rect1->w / 2), y),
+    vs_menu_ft4(7, 0, vs_iconsPage(0), vs_fontClut(0, 32, 0), 0, 1, 0, vs_getXY(x - (rect1->w / 2), y),
         vs_getXY(rect1->w + (x - rect1->w / 2), y), vs_getXY(x - (rect1->w / 2), rect1->h + y),
         vs_getXY(rect1->w + (x - rect1->w / 2), rect1->h + y), rect1->x | (rect1->y << 8),
         (rect1->x + rect1->w) | (rect1->y << 8), rect1->x | ((rect1->y + rect1->h) << 8),
@@ -2413,7 +2414,7 @@ static void _renderCompass(int x, int y, int angle)
             v = 132;
         }
 
-        vs_menu_ft4(7, 0, getTPage(0, 1, 448, 256), getClut(960, 222), 1, 1, 0,
+        vs_menu_ft4(7, 0, vs_battleSheetPage(1), vs_fontClut(2, 0, 1), 1, 1, 0,
             vs_getXY(_compassBounds[0].x, _compassBounds[0].y), vs_getXY(_compassBounds[1].x, _compassBounds[1].y),
             vs_getXY(_compassBounds[2].x, _compassBounds[2].y), vs_getXY(_compassBounds[3].x, _compassBounds[3].y), 2 | (v << 8),
             new_var4 | (v << 8), 2 | ((v + 3) << 8), new_var4 | ((v + 3) << 8));
@@ -2423,12 +2424,12 @@ static void _renderCompass(int x, int y, int angle)
 
     for (i = 0; i < 4; ++i) {
 
-        vs_menu_ft4(6, 0, getTPage(0, 0, 448, 256), i == 0 ? getClut(960, 221) : getClut(1008, 220), 0, 1, 0,
+        vs_menu_ft4(6, 0, vs_battleSheetPage(0), i == 0 ? vs_fontClut(2, 0, 2) : vs_fontClut(2, 48, 3), 0, 1, 0,
             vs_getXY(_compassBounds[i].x - 3, _compassBounds[i].y - 3), vs_getXY(_compassBounds[i].x + 4, _compassBounds[i].y - 3),
             vs_getXY(_compassBounds[i].x - 3, _compassBounds[i].y + 4), vs_getXY(_compassBounds[i].x + 4, _compassBounds[i].y + 4),
             uCoords[i] | (128 << 8), (uCoords[i] + 7) | (128 << 8), uCoords[i] | (135 << 8), (uCoords[i] + 7) | (135 << 8));
 
-        vs_menu_ft4(6, 0, getTPage(0, 1, 448, 256), i == 0 ? getClut(976, 222) : getClut(960, 222), 1, 1, 0,
+        vs_menu_ft4(6, 0, vs_battleSheetPage(1), i == 0 ? vs_fontClut(2, 16, 1) : vs_fontClut(2, 0, 1), 1, 1, 0,
             vs_getXY(_compassBounds[i].x - 6, _compassBounds[i].y - 6), vs_getXY(_compassBounds[i].x + 7, _compassBounds[i].y - 6),
             vs_getXY(_compassBounds[i].x - 6, _compassBounds[i].y + 7), vs_getXY(_compassBounds[i].x + 7, _compassBounds[i].y + 7),
             1 | (137 << 8), 14 | (137 << 8), 1 | (150 << 8), 14 | (150 << 8));
@@ -2438,7 +2439,7 @@ static void _renderCompass(int x, int y, int angle)
     _computeRotatedRect(
         _compassBounds[0].x, _compassBounds[0].y, 15, 17, angle - _cameraAngles.vz);
 
-    vs_menu_ft4(6, 0, getTPage(0, 0, 448, 256), getClut(992, 222), 1, 1, 0, vs_getXY(_compassBounds[0].x, _compassBounds[0].y),
+    vs_menu_ft4(6, 0, vs_battleSheetPage(0), vs_fontClut(2, 32, 1), 1, 1, 0, vs_getXY(_compassBounds[0].x, _compassBounds[0].y),
         vs_getXY(_compassBounds[1].x, _compassBounds[1].y), vs_getXY(_compassBounds[2].x, _compassBounds[2].y),
         vs_getXY(_compassBounds[3].x, _compassBounds[3].y), 0x14 | (0x88 << 8), 0x23 | (0x88 << 8), 0x14 | (0x99 << 8),
         0x23 | (0x99 << 8));

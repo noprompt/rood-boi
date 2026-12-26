@@ -1,0 +1,69 @@
+#ifndef ROOD_IMAGE_HOMES_H
+#define ROOD_IMAGE_HOMES_H
+
+/* TEMPORARY PLACEMENT (T5 slice 6, pc/docs/plans/2026-12-22-t5-texture-space.md; goes with the texture space, T5 slices 9-10).
+ *
+ * The game asks for its images by name and size (gpu.h pc_image_create) and names them in its draws by handle and image-space texels; it holds no
+ * place in the texture space. Until the space is gone the host still puts each image somewhere in it, and this is where: the rectangle the game
+ * itself used, so every picture stays as it was. One host table, read by boot_sdk.c alone; not a setting. The names are the images' public names
+ * (the HD packs' keys: "subsystem.what"), so they stay as they are once given.
+ *
+ * Images whose rectangles are the same share a home: the game loads one of them at a time there, as it did. */
+
+#include "upload_mode.h"
+
+typedef struct {
+    const char* name;
+    pc_image_kind kind;
+    unsigned char depth; /* a texture's texel size: 0 4-bit, 1 8-bit, 2 16-bit (its page's colour mode) */
+    short x, y, w, h;    /* its home in the space, in 16-bit words */
+} pc_image_home;
+
+/* (host memory, out of the game's saved state: the table is the host's and its names point into host memory) */
+static const pc_image_home pc_image_homes[] __attribute__((section(".data.rood_host_names"))) = {
+    /* MENUF's end screens: each .DIS file's pages, a 64 x 255 sheet each, and its palette row (a CLUT every 16 colours). */
+    { "end_screen.congratulations.0", PC_IMAGE_TEXTURE, 0, 832, 256, 64, 255 },
+    { "end_screen.congratulations.1", PC_IMAGE_TEXTURE, 0, 896, 256, 64, 255 },
+    { "end_screen.congratulations.2", PC_IMAGE_TEXTURE, 0, 960, 256, 64, 255 },
+    { "end_screen.congratulations_palette", PC_IMAGE_PALETTE, 0, 768, 511, 160, 1 },
+    { "end_screen.time_attack_end.0", PC_IMAGE_TEXTURE, 0, 832, 256, 64, 255 },
+    { "end_screen.time_attack_end_palette", PC_IMAGE_PALETTE, 0, 768, 511, 160, 1 },
+    { "end_screen.time_attack_start.0", PC_IMAGE_TEXTURE, 0, 832, 256, 64, 255 },
+    { "end_screen.time_attack_start.1", PC_IMAGE_TEXTURE, 0, 896, 256, 64, 255 },
+    { "end_screen.time_attack_start_palette", PC_IMAGE_PALETTE, 0, 768, 511, 160, 1 },
+    { "end_screen.cube_puzzle_start.0", PC_IMAGE_TEXTURE, 0, 832, 256, 64, 255 },
+    { "end_screen.cube_puzzle_start.1", PC_IMAGE_TEXTURE, 0, 896, 256, 64, 255 },
+    { "end_screen.cube_puzzle_start_palette", PC_IMAGE_PALETTE, 0, 768, 511, 160, 1 },
+    { "end_screen.cube_puzzle_quit.0", PC_IMAGE_TEXTURE, 0, 832, 256, 64, 255 },
+    { "end_screen.cube_puzzle_quit_palette", PC_IMAGE_PALETTE, 0, 768, 511, 160, 1 },
+    /* The interface (SYSTEM.DAT, INITBTL 18.c _loadSystemDat, and its fonts: vs_menu_frameworkInitGameInterface). The fonts' last rows
+     * hold the menus' and the HUD's CLUTs. */
+    { "interface.icons", PC_IMAGE_TEXTURE, 0, 768, 0, 64, 224 },
+    { "interface.battle_sheet", PC_IMAGE_TEXTURE, 0, 448, 256, 64, 256 },
+    { "interface.grid0", PC_IMAGE_TEXTURE, 0, 32, 256, 32, 128 },
+    { "interface.grid1", PC_IMAGE_TEXTURE, 0, 160, 256, 32, 128 },
+    { "effect.system_sprites", PC_IMAGE_TEXTURE, 0, 512, 256, 64, 256 },
+    { "interface.fixed_palettes", PC_IMAGE_PALETTE, 0, 768, 240, 256, 1 },
+    { "interface.font0", PC_IMAGE_TEXTURE, 0, 832, 0, 64, 224 },
+    { "interface.font1", PC_IMAGE_TEXTURE, 0, 896, 0, 64, 224 },
+    { "interface.font2", PC_IMAGE_TEXTURE, 0, 960, 66, 64, 158 },
+    /* The title's own copies of the interface (TITLE 22C.c _initTitleCardScreen: its file menu's save screen) and its debug font. */
+    { "title.ui_page0", PC_IMAGE_TEXTURE, 0, 768, 0, 64, 224 },
+    { "title.ui_page1", PC_IMAGE_TEXTURE, 0, 448, 256, 64, 256 },
+    { "title.font0", PC_IMAGE_TEXTURE, 0, 832, 0, 64, 224 },
+    { "title.font1", PC_IMAGE_TEXTURE, 0, 896, 0, 64, 224 },
+    { "title.debug_font", PC_IMAGE_TEXTURE, 0, 960, 66, 64, 158 },
+    /* The save list's row pictures (MENU7 and TITLE's file menus): 2 x 3 cells of 64 x 32 16-bit texels. The battle code hands this
+     * memory out to characters' textures: the file menu keeps what lies here as it puts the first picture in and puts it back after. */
+    { "card.save_pictures", PC_IMAGE_TEXTURE, 2, 640, 0, 128, 96 },
+    /* The memory card screens' sheet (MENU7 _initMemcard; the title's copy: TITLE 22C.c). */
+    { "card.sheet", PC_IMAGE_TEXTURE, 0, 800, 256, 224, 256 },
+    { "title.card_sheet", PC_IMAGE_TEXTURE, 0, 800, 256, 224, 256 },
+    /* The help (MENUE): its sprite tiles' three sheets and its CLUTs. */
+    { "help.sprites.0", PC_IMAGE_TEXTURE, 0, 832, 256, 64, 256 },
+    { "help.sprites.1", PC_IMAGE_TEXTURE, 0, 896, 256, 64, 256 },
+    { "help.sprites.2", PC_IMAGE_TEXTURE, 0, 960, 256, 64, 256 },
+    { "help.palettes", PC_IMAGE_PALETTE, 0, 768, 496, 256, 16 },
+};
+
+#endif

@@ -11,6 +11,7 @@
 #include "pc/src/game/spriteItem.h"
 #include <libetc.h>
 #include "pc/src/disc_text.h"
+#include "pc/src/game/interfaceImages.h"
 
 static signed char _MPCostTextBuffer[16];
 
@@ -452,13 +453,13 @@ int _warlockMagicMenu(u_int initShortcutInvoked)
 
             /* the text is drawn semi-transparent in the buttons' CLUT and page */
             pc_frame_restyle(first, glyphs, vs_getTpage(768, 0, clut4Bit, semiTransparencyFull, ditheringOff),
-                getClut(848, 223), 1);
+                vs_fontClut(0, 16, 0), 1);
         }
 
         vs_battle_spriteItem(temp_s6, 128, vs_getXY(80, 100), vs_getWH(16, 16), VS_SPRITE_PAGE,
             vs_getUV0Clut(80, 48, 976, 223));
 
-        vs_menu_ft4(vs_menu_depth(temp_s6), 0, getTPage(clut4Bit, semiTransparencyHalf, 768, 0), getClut(976, 223), 0, 0,
+        vs_menu_ft4(vs_menu_depth(temp_s6), 0, vs_iconsPage(semiTransparencyHalf), vs_fontClut(2, 16, 0), 0, 0,
             vs_getRGB888(128, 128, 128), vs_getXY(224, 100), vs_getXY(240, 100), vs_getXY(224, 116), vs_getXY(240, 116),
             vs_getUV(95, 48), vs_getUV(79, 48), vs_getUV(95, 64), vs_getUV(79, 64));
 

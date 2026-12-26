@@ -165,8 +165,9 @@ class Symbols:
     units use (an overlay's `source.0`) is told apart by its place among the symbols of that name, the same in every
     build. A word inside the game's read-only data that starts no object (a menu's table of its strings points into
     the strings the compiler pooled, which have no symbols, and a string added anywhere before them moves them) is
-    hashed as what it points at: the object it lies in and its offset there, or in the pool the string it lies in
-    (from the NUL before it to the one after) and its offset in that string. Zig's unnamed constants (__anon_N, numbered
+    hashed as what it points at: the object it lies in and its offset there, or in the pool the string it points at
+    (its bytes up to the NUL: the linker merges a string into the tail of a longer one, and which longer one holds it
+    changes as strings are added or go). Zig's unnamed constants (__anon_N, numbered
     as the compiler makes them) are named by their bytes. HOST_POINTER_STATICS are left out. Every
     other word is compared as it is (a host data address, or an address inside a function, is not named: the game's
     numbers, a CLUT's coordinates, land on one in one build and not the other)."""
@@ -237,9 +238,8 @@ class Symbols:
             what = f"{name}+{address - start}"
         else:
             at = address - self.rodata[0]
-            first = self.rodata_bytes.rfind(b"\0", 0, at) + 1
             end = self.rodata_bytes.find(b"\0", at)
-            what = f"str:{self.rodata_bytes[first:end if end >= 0 else len(self.rodata_bytes)].hex()}+{at - first}"
+            what = f"str:{self.rodata_bytes[at:end if end >= 0 else len(self.rodata_bytes)].hex()}"
         return int.from_bytes(hashlib.sha256(what.encode()).digest()[:8], "little")
 
     def hash(self, data, start):

@@ -38,7 +38,6 @@ int pc_save_picture_still_wait = 120;
 float pc_save_picture_zoom = 1.0f;
 float pc_save_picture_dx = 0.0f, pc_save_picture_dy = 0.0f;
 float pc_save_picture_light_radius = 320.0f, pc_save_picture_light_strength = 1.0f;
-int pc_save_picture_vram[2] = { 640, 0 };
 }
 
 namespace {
@@ -530,17 +529,6 @@ extern "C" int pc_save_picture_pending_row(unsigned short* out)
         return 0;
     to_row(pending.rgb.data(), pending.width, pending.height, out);
     return 1;
-}
-
-extern "C" void pc_save_picture_cell(int cell, int* xy, int* page, int* u, int* v)
-{
-    int x = std::min(960, std::max(0, pc_save_picture_vram[0]));
-    int y = std::min(512 - 96, std::max(0, pc_save_picture_vram[1]));
-    int column = cell & 1, band = cell >> 1;
-    *xy = (x + column * PC_SAVE_PICTURE_W) | (y + band * PC_SAVE_PICTURE_H) << 16;
-    *page = ((x / 64 + column) & 15) | (((y + band * PC_SAVE_PICTURE_H) / 256) << 4);
-    *u = 0;
-    *v = (y + band * PC_SAVE_PICTURE_H) % 256;
 }
 
 /* BATTLE func_8007ACB0 (the game's view matrix): the camera the capture draws from, in place of the game's (world units << 12). */

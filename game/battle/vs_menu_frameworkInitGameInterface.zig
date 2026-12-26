@@ -40,9 +40,9 @@ pub fn vs_menu_frameworkInitGameInterface(base: ?*anyopaque) callconv(.c) void {
         third: [0x4F00]u8,
     };
     const images: *InterfaceImages = @ptrCast(base.?);
-    c.vs_battle_renderImage(0x340, &images.first, 0xE00040, image.texture, "interface.font0");
-    c.vs_battle_renderImage(0x380, &images.second, 0xE00040, image.texture, "interface.font1");
-    c.vs_battle_renderImage(0x4203C0, &images.third, 0x9E0040, image.texture, "interface.font2");
+    image.create("interface.font0", 64, 224, &images.first);
+    image.create("interface.font1", 64, 224, &images.second);
+    image.create("interface.font2", 64, 158, &images.third);
 
     const ot: [*c]c.u_long = @ptrCast(v.g.vs_menu_activeTextBoxOrderingTable().*.?);
     c.pc_frame_table_clear(ot, 0x22, 0);

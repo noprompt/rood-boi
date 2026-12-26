@@ -33,6 +33,7 @@
 #include "pc/src/game/spriteItem.h"
 #include "pc/src/disc_text.h"
 #include "pc/src/hud/ui_damage.h"
+#include "pc/src/game/interfaceImages.h"
 
 static int _pcNoDraw;
 static int _pcFramed;
@@ -125,15 +126,6 @@ typedef struct {
     saveFileInfo_t saveFileInfo[5];
 } mcdata_t;
 
-
-static void _renderImage(int xy, void* arg1, int wh, const char* name)
-{
-    RECT rect;
-
-    *(int*)&rect.x = xy;
-    *(int*)&rect.w = wh;
-    pc_texture_upload(&rect, arg1, name);
-}
 
 static void _renderClut(int xy, void* arg1, int wh, const char* name)
 {
@@ -408,7 +400,7 @@ static int _initMemcard(int init)
     case none:
         if (vs_main_cdSlotLoaded(_initMemcardCdQueueSlot)) {
             vs_main_freeCdQueueSlot(_initMemcardCdQueueSlot);
-            _renderImage(vs_getXY(800, 256), _spmcimg, vs_getWH(224, 256), "card.sheet");
+            pc_image_write(pc_image_create("card.sheet", 224, 256), 0, 0, 224, 256, _spmcimg);
             _initMemcardState = queueReady;
         }
         return 0;
@@ -514,7 +506,7 @@ static void _renderInteger(int xy, u_int value, u_int placeDivisor)
 {
     do {
         _drawSprt(xy, vs_getUV0Clut(((value / placeDivisor) * 6), 0, 832, 223),
-            vs_getWH(6, 10), getTPage(0, 0, 768, 0));
+            vs_getWH(6, 10), vs_iconsPage(0));
         value = value % placeDivisor;
         placeDivisor /= 10;
         xy += 5;
@@ -591,8 +583,8 @@ void _drawHPMP(int xy, enum statType_e stat, u_int currentValue, u_int maxValue)
     placeDivisor = _digitDivisors[currentValueDigits];
     do {
         _drawSprt(xy - vs_getXY(0, 1),
-            (((currentValue / placeDivisor) << 3) + 64) | (getClut(832, 223) << 16),
-            vs_getWH(7, 12), getTPage(0, 0, 768, 0));
+            (((currentValue / placeDivisor) << 3) + 64) | (vs_fontClut(0, 0, 0) << 16),
+            vs_getWH(7, 12), vs_iconsPage(0));
         currentValue = currentValue % placeDivisor;
         placeDivisor /= 10;
         xy += 6;
@@ -982,8 +974,8 @@ static void _drawFileMenuElement(fileMenuElements_t* element)
             }
             _renderClut(vs_getXY(768, 227), locationClut, vs_getWH(256, 1), "card.location_palette");
             if (element->picture != 0) {
-                int cellXy, cellPage, cellU, cellV;
-                pc_save_picture_cell(element->picture - 1, &cellXy, &cellPage, &cellU, &cellV);
+                int cellPage, cellU, cellV;
+                cellPage = pc_save_picture_cell_page(element->picture - 1, &cellU, &cellV);
                 _drawSprt((element->x - 64) | y, cellU | (cellV << 8) | (int)((unsigned)PC_SAVE_PICTURE_CLUT(element->picture - 1) << 16), vs_getWH(64, 32),
                     cellPage | 0x100 | ((8 - element->outertextBlendFactor) << 19));
             } else if (location < 0) {
@@ -1042,7 +1034,7 @@ static void _drawFileMenuElement(fileMenuElements_t* element)
                 y += 13 << 16;
                 if (saveInfo->summary.stats.clearCount != 0) {
                     _drawSprt(y | 69, vs_getUV0Clut(240, 16, 912, 223), vs_getWH(16, 16),
-                        getTPage(clut4Bit, semiTransparencyHalf, 768, 0));
+                        vs_iconsPage(semiTransparencyHalf));
                 }
                 _drawSaveInfoUI(y | 240, vs_uiids_time);
                 var1 = saveInfo->summary.stats.gameTime.t.h;
@@ -1166,10 +1158,8 @@ static void _pcFileElement(fileMenuElements_t* element)
         record.number = _pcFileNo[slot];
     }
     if (element->picture != 0) {
-        int cellXy, cellPage;
         record.picture = 1;
-        pc_save_picture_cell(element->picture - 1, &cellXy, &cellPage, &record.picture_u, &record.picture_v);
-        record.picture_page = cellPage | 0x100;
+        record.picture_page = pc_save_picture_cell_page(element->picture - 1, &record.picture_u, &record.picture_v) | 0x100;
     }
     record.location = element->saveLocation;
     record.saving = _isSaving;
@@ -1337,7 +1327,7 @@ static void _drawFileMenu(int framebuf)
         PC_MENU_VIEW_NOW(_pcHandLayer(),
             _drawSprt(_selectCursorXy, vs_getUV0Clut(32, 48, 896, 223), vs_getWH(16, 16),
                 (_cursorFileOpSaturation[_selectCursorColor] << 16)
-                    | getTPage(clut4Bit, semiTransparencyHalf, 768, 0)));
+                    | vs_iconsPage(semiTransparencyHalf)));
         _selectCursorColor = (_selectCursorColor + 1) & 0xF;
         if (vs_main_buttonsPressed.all & PADRup) {
             vs_main_playSfxDefault(0x7E, VS_SFX_INVALID);
@@ -1464,32 +1454,30 @@ static char* _pcFirstLine(int which, int offset)
  * its element (and its highlight) as the list scrolls; the rows seen are the three from page. */
 #define _PC_ELEMENT(row) (&_fileMenuElements[5 + (row) % 5])
 
-/* The row pictures' VRAM area (save_picture.h: 2 x 3 cells of 64 x 32) is texture memory the battle code hands out to
- * characters (x 640.., y 0..: cells of D_800E8F30). The original screens borrow nothing there, and a character whose
- * texture lies in it (a third model in a save room) came back with the pictures over it: kept as the first picture
- * goes in and put back when the screen lets go of the memory card (_shutdownMemcard), as the game does with the
- * palette row it borrows (768, 227). */
+/* The row pictures' image (save_picture.h: 2 x 3 cells of 64 x 32) lies, for now, in texture memory the battle code
+ * hands out to characters (pc/src/image_homes.h). The original screens borrow nothing there, and a character whose
+ * texture lies in it (a third model in a save room) came back with the pictures over it: what is there is kept as the
+ * first picture goes in and put back when the screen lets go of the memory card (_shutdownMemcard), as the game does
+ * with the palette row it borrows. */
 static u_short _pcPictureArea[PC_SAVE_PICTURE_W * 2 * PC_SAVE_PICTURE_H * 3];
-static int _pcPictureAreaXy = -1;
+static int _pcPictureAreaKept;
 
 static void _pcPictureAreaKeep(void)
 {
-    int page, u, v;
-
-    if (_pcPictureAreaXy >= 0) {
+    if (_pcPictureAreaKept) {
         return;
     }
-    pc_save_picture_cell(0, &_pcPictureAreaXy, &page, &u, &v);
-    _readImage(_pcPictureAreaXy, _pcPictureArea, vs_getWH(PC_SAVE_PICTURE_W * 2, PC_SAVE_PICTURE_H * 3));
+    pc_image_read(pc_image_named(PC_SAVE_PICTURES), 0, 0, PC_SAVE_PICTURE_W * 2, PC_SAVE_PICTURE_H * 3, _pcPictureArea);
+    _pcPictureAreaKept = 1;
 }
 
 static void _pcPictureAreaRestore(void)
 {
-    if (_pcPictureAreaXy < 0) {
+    if (!_pcPictureAreaKept) {
         return;
     }
-    _renderImage(_pcPictureAreaXy, _pcPictureArea, vs_getWH(PC_SAVE_PICTURE_W * 2, PC_SAVE_PICTURE_H * 3), "card.save_pictures");
-    _pcPictureAreaXy = -1;
+    pc_image_write(pc_image_named(PC_SAVE_PICTURES), 0, 0, PC_SAVE_PICTURE_W * 2, PC_SAVE_PICTURE_H * 3, _pcPictureArea);
+    _pcPictureAreaKept = 0;
 }
 
 static void _pcBindPictures(void)
@@ -1511,10 +1499,9 @@ static void _pcBindPictures(void)
                                 : (_pcFiles[row].summary.base.slotState >= slotStateInUse
                                     && pc_save_picture_row(_pcSlots[row], _pcFileNo[row], pixels));
                 if (has) {
-                    int xy, page, u, v;
                     _pcPictureAreaKeep();
-                    pc_save_picture_cell(j, &xy, &page, &u, &v);
-                    _renderImage(xy, pixels, vs_getWH(PC_SAVE_PICTURE_W, PC_SAVE_PICTURE_H), "card.save_picture");
+                    pc_image_write(pc_image_named(PC_SAVE_PICTURES), pc_save_picture_cell_x(j), pc_save_picture_cell_y(j), PC_SAVE_PICTURE_W,
+                        PC_SAVE_PICTURE_H, pixels);
                     if (isNew) {
                         pc_save_picture_show_pending(j);
                     } else {

@@ -795,7 +795,6 @@ const Entry entries[] = {
     F("save_picture_zoom", pc_save_picture_zoom),
     F("save_picture_dx", pc_save_picture_dx),
     F("save_picture_dy", pc_save_picture_dy),
-    IN("save_picture_vram", pc_save_picture_vram, 2),
     I("qol_weapon_slots_name_ticks", pc_qol_weapon_slots_name_ticks), /* game ticks */
     IN("qol_weapon_slots_label0", pc_qol_weapon_slots_label[0], 4), /* text x y, bullet x y */
     IN("qol_weapon_slots_label1", pc_qol_weapon_slots_label[1], 4),
@@ -964,6 +963,8 @@ int apply_line(const char* line, int* scale, bool now)
             pc_window_rect_set(r);
         return 1;
     }
+    if (!strcmp(key, "save_picture_vram"))
+        return 0; /* retired: the save list's row pictures are an image whose place is the host's (image_homes.h); dropped */
     if (!strcmp(key, "qol_fast_travel_prompt_x") || !strcmp(key, "qol_fast_travel_prompt_y"))
         return 0; /* before the anchor: the centre in fractions of the window; dropped (the anchor's default) */
     if (!strcmp(key, "denoise")) { /* before gi_denoiser: on/off; "on" keeps the default */

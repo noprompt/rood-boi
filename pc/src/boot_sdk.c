@@ -96,6 +96,107 @@ int pc_vram_read(RECT* r, u_long* p)
     pc_vram_read_area(r->x, r->y, r->w, r->h, p);
     return 0;
 }
+/* Images by name (T5 slice 6): the game asks for an image by its name and size and gets a handle (an index into the host's table of
+ * homes, image_homes.h, + 1: 0 is none); it writes the image's words by handle at image-space places, and its draws name the handle. The
+ * host turns a handle into the place it has for now (pc_image_homes: temporary placement), the page and palette words of the draws included. */
+#include "images.h"
+#include "image_homes.h"
+extern void abort(void) __attribute__((noreturn));
+static void pc_image_fail(const char* what, const char* name)
+{
+    static int said __attribute__((section(".data.rood_host")));
+    int test = getenv("ROOD_TEST") && getenv("ROOD_TEST")[0] == '1';
+    char line[160];
+    if (!said++ || test) {
+        pc_format(line, sizeof line, "image: %s: %s", what, name ? name : "(none)");
+        pc_log_line(line);
+    }
+    if (test)
+        abort(); /* (a test run stops at the first image the game names wrongly) */
+}
+static const pc_image_home* pc_image_home_of(pc_image image)
+{
+    if (image <= 0 || image > (int)(sizeof pc_image_homes / sizeof pc_image_homes[0]))
+        return NULL;
+    return &pc_image_homes[image - 1];
+}
+pc_image pc_image_named(const char* name)
+{
+    static int last __attribute__((section(".data.rood_host"))); /* (the draws of a screen name the same few images again and again) */
+    int i, n = (int)(sizeof pc_image_homes / sizeof pc_image_homes[0]);
+    if (last > 0 && strcmp(pc_image_homes[last - 1].name, name) == 0)
+        return last;
+    for (i = 0; i < n; ++i)
+        if (strcmp(pc_image_homes[i].name, name) == 0)
+            return last = i + 1;
+    pc_image_fail("no image of this name", name);
+    return 0;
+}
+pc_image pc_image_create(const char* name, int w, int h)
+{
+    pc_image image = pc_image_named(name);
+    const pc_image_home* home = pc_image_home_of(image);
+    if (home != NULL && (w <= 0 || h <= 0 || w > home->w || h > home->h)) {
+        pc_image_fail("larger than its home", name);
+        return 0;
+    }
+    return image;
+}
+void pc_image_write(pc_image image, int x, int y, int w, int h, const void* words)
+{
+    const pc_image_home* home = pc_image_home_of(image);
+    RECT rect;
+    if (home == NULL || x < 0 || y < 0 || w <= 0 || h <= 0 || x + w > home->w || y + h > home->h) {
+        pc_image_fail("a write outside the image", home ? home->name : NULL);
+        return;
+    }
+    rect.x = (short)(home->x + x), rect.y = (short)(home->y + y), rect.w = (short)w, rect.h = (short)h;
+    pc_surface_upload(&rect, words, PC_UPLOAD_TEXTURE, home->kind, home->name);
+}
+unsigned short pc_image_page_word(pc_image image, int blend)
+{
+    const pc_image_home* home = pc_image_home_of(image);
+    if (home == NULL || home->kind != PC_IMAGE_TEXTURE || (home->x & 63) || (home->y & 255)) {
+        pc_image_fail("no texture page for this image", home ? home->name : NULL); /* (image texels are page texels: the home starts a page) */
+        return 0;
+    }
+    return (unsigned short)(((home->depth & 3) << 7) | ((blend & 3) << 5) | ((home->y & 0x100) >> 4) | ((home->x & 0x3FF) >> 6)
+                            | ((home->y & 0x200) << 2));
+}
+unsigned short pc_image_page_word_at(pc_image image, int x, int y, int blend, int* u, int* v)
+{
+    const pc_image_home* home = pc_image_home_of(image);
+    int sx, sy;
+    if (home == NULL || home->kind != PC_IMAGE_TEXTURE || x < 0 || y < 0 || x >= home->w || y >= home->h) {
+        pc_image_fail("no texture page at this place of the image", home ? home->name : NULL);
+        *u = *v = 0;
+        return 0;
+    }
+    sx = home->x + x, sy = home->y + y;
+    *u = (sx & 63) << (2 - (home->depth & 3)); /* (texels: 4, 2 or 1 a word) */
+    *v = sy & 255;
+    return (unsigned short)(((home->depth & 3) << 7) | ((blend & 3) << 5) | ((sy & 0x100) >> 4) | ((sx & 0x3FF) >> 6) | ((sy & 0x200) << 2));
+}
+void pc_image_read(pc_image image, int x, int y, int w, int h, void* words)
+{
+    const pc_image_home* home = pc_image_home_of(image);
+    RECT rect;
+    if (home == NULL || x < 0 || y < 0 || w <= 0 || h <= 0 || x + w > home->w || y + h > home->h) {
+        pc_image_fail("a read outside the image", home ? home->name : NULL);
+        return;
+    }
+    rect.x = (short)(home->x + x), rect.y = (short)(home->y + y), rect.w = (short)w, rect.h = (short)h;
+    pc_vram_read(&rect, (u_long*)words);
+}
+unsigned short pc_image_palette_word(pc_image image, int x, int y)
+{
+    const pc_image_home* home = pc_image_home_of(image);
+    if (home == NULL || x < 0 || y < 0 || x >= home->w || y >= home->h || ((home->x + x) & 15)) {
+        pc_image_fail("no CLUT at this place of the image", home ? home->name : NULL);
+        return 0;
+    }
+    return (unsigned short)(((home->y + y) << 6) | (((home->x + x) >> 4) & 0x3F));
+}
 /* The renderer's target over a rectangle (frames.c pc_frames_capture: a frame's logical rectangle, placed). */
 int pc_frame_read_area(int x, int y, int w, int h, void* p)
 {

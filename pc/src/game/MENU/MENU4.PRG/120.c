@@ -22,6 +22,7 @@
 #include "build/assets/MENU/ITEMNAME.BIN.h"
 #include "build/assets/MENU/ITEMHELP.BIN.h"
 #include "gpu.h"
+#include "pc/src/game/interfaceImages.h"
 #include "pc/src/game/menuItem.h"
 #include <libetc.h>
 #include "pc/src/disc_text.h"
@@ -937,7 +938,7 @@ static void _renderStatusIcons(vs_battle_actor2* actor, int animationStep)
             /* Element indicator */
             vs_battle_spriteItem(vs_scratch_menu()->orderingTable - 8, 128,
                 ((x + 8) & 0xFFFF) | y, vs_getWH(8, 8), VS_SPRITE_PAGE,
-                (((statusBit & 3) * 8) + 0x3068) | (getClut(1008, 223) << 16));
+                (((statusBit & 3) * 8) + 0x3068) | (vs_fontClut(2, 48, 0) << 16));
         }
 
         /* 0x0F0F906A = Flags for toggling the icon palette */
@@ -945,8 +946,8 @@ static void _renderStatusIcons(vs_battle_actor2* actor, int animationStep)
             (x & 0xFFFF) | y, vs_getWH(16, 16), VS_SPRITE_PAGE,
             (vs_battle_statusIconTexOffsets[statusBit]
                 | (((0x0F0F906A >> statusBit) & 1)
-                    ? (getClut(912, 223) << 16)
-                    : (getClut(896, 223) << 16))));
+                    ? (vs_fontClut(1, 16, 0) << 16)
+                    : (vs_fontClut(1, 0, 0) << 16))));
         /* 0x37F90000 : 0x37F80000 */
     }
 }

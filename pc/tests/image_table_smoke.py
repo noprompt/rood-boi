@@ -5,7 +5,11 @@
 
 Boots (no snapshot: the table is host state and sees only the writes made since launch) through the logos and the title, Continue into the save room,
 the field menu, and a warp into a fight with its enemies. After each stage RPC `images {table}` must count no unnamed write, and the names the stage's
-loaders give must be among the owners (uploads that are held back by the classic layer or replayed by a script keep their names too)."""
+loaders give must be among the owners (uploads that are held back by the classic layer or replayed by a script keep their names too).
+
+With the field menu open (MAINMENU's row printer loaded and its menu rows set up) a classic panel draws scrolled end rows with the game's stepped end lines (d.menu_item, MAINMENU's row printer: its glyph sprites) in every colour the game has and past it (0..9) and
+an unavailable one: their CLUTs lie along the font images' CLUT rows (interfaceImages.h vs_fontRowClut: colours 4..7 are font2's), so the
+game goes on (a CLUT outside an image stops a test run) and the log names no image fault."""
 import argparse
 import os
 import pathlib
@@ -22,10 +26,15 @@ from audio_golden_smoke import fight  # noqa: E402
 from port_arena_smoke import default_card  # noqa: E402
 from rood_rpc import Game  # noqa: E402
 
+# (scroll rows: the end rows of a list, with the game's own stepped end lines (menu_end_fade 0), their words set by the row printer's glyph
+# sprites, 58EC.c vs_mainMenu_renderRowLabel)
+ROWS = ("local function draw(d) for c = 0, 9 do d.menu_item{x = 40, y = 20 + c * 16, w = 151, scroll = 1, text = 'Colour', color = c} end "
+        "d.menu_item{x = 200, y = 20, w = 100, scroll = 2, text = 'Dim', unselectable = 1} end rood.draw.panel(draw, { classic = true }) return true")
+
 # Names each stage must show (more may appear: what a stage uploads depends on the room and the enemies).
 STAGES = {
     "title": {"title.background", "title.outlines_menu_bg", "title.menu_text_palette", "title.publisher_logo"},
-    "save room": {"main.palette_bank", "room.texture", "model.texture", "interface.font0", "system.image0"},
+    "save room": {"main.palette_bank", "room.texture", "model.texture", "interface.font0", "interface.icons"},
     "field menu": {"menu.background"},
     "fight": {"room.texture", "model.texture", "main.palette_bank"},
 }
@@ -58,7 +67,8 @@ def main():
         missing = STAGES[name] - names
         check(not missing, f"{name}: the loaders' names are owners (missing: {sorted(missing)})")
 
-    game = Game.launch(card=str(out / "card1.mcd"), fast=True, log=out / "game.log")
+    (out / "settings.cfg").write_text("ui_menus 0\nmenu_end_fade 0\n")  # (the classic look: the rows' panel draws with the game's own row printer)
+    game = Game.launch(card=str(out / "card1.mcd"), fast=True, log=out / "game.log", extra_env={"ROOD_SETTINGS": str(out / "settings.cfg")})
     try:
         checkpoints.title(game)
         stage(game, "title")
@@ -69,6 +79,15 @@ def main():
         game.run(end - game.status()["vsync"] + 120)
         stage(game, "save room")
         game.press("triangle", vsyncs=4, settle=90)
+        reply = game.repl(op="eval", plugin="rood.classic", code=ROWS)
+        check(reply.get("ok", True), f"field menu: the rows' panel is set ({str(reply)[:80]})")
+        game.run(20)
+        packets = game.call("hud", action="stats").get("panel_packets", {})
+        check(packets.get("end", 0) > packets.get("start", 0), f"field menu: the panel drew its rows in the game's frame ({packets})")
+        check(game.status().get("vsync", 0) > 0, "field menu: the game draws the rows in every colour and goes on")
+        faults = [line for line in (out / "game.log").read_text(errors="replace").splitlines() if line.startswith("image:")]
+        check(not faults, f"field menu: no image fault in the log ({faults[:3]})")
+        game.repl(op="eval", plugin="rood.classic", code="rood.draw.panel(nil) return true")
         game.press("cross", vsyncs=3, settle=60)
         stage(game, "field menu")
         fight(game)

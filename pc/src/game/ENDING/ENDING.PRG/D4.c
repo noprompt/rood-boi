@@ -179,6 +179,9 @@ extern u_short _illustrationTimers[];
 extern int _illustAssets[];
 extern int _illustSizes[];
 extern _texture_t _disMap[];
+/* Its textures' page word with the blend mode and palette word `step` CLUTs on (renderTextures.h). */
+#define _disPage(id, blend) (_disMap[id].tpage | ((blend) << 5))
+#define _disClut(id, step) (_disMap[id].clut + (step))
 extern u_char vs_ending_rankHeadingWidth;
 #ifdef ROOD_PC
 #include "pc/src/classic/classic_hook.h"

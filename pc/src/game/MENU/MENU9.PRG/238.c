@@ -45,6 +45,7 @@ void pc_menu_row_band(int key, const void* item, int first, int end); /* hud_bri
 #include <libgpu.h>
 #include <abs.h>
 #include "pc/src/disc_text.h"
+#include "pc/src/game/interfaceImages.h"
 
 /**
  * Hides or shows the menu action at the very top of the menu.
@@ -1834,8 +1835,8 @@ void _renderTitleNo(int x, int y, int titleNo, int dimmed)
     for (i = 1; i >= 0; --i, x -= 5) {
         int u = (digits[i] - 48) * 6;
 
-        vs_menu_ft4(-16, 0, dimmed != 0 ? getTPage(0, 1, 768, 0) : getTPage(0, 0, 768, 0),
-            dimmed != 0 ? getClut(880, 223) : getClut(832, 223), 1, 0, dimmed != 0 ? vs_getRGB888(32, 32, 32) : vs_getRGB888(128, 128, 128),
+        vs_menu_ft4(-16, 0, dimmed != 0 ? vs_iconsPage(1) : vs_iconsPage(0),
+            dimmed != 0 ? vs_fontClut(0, 48, 0) : vs_fontClut(0, 0, 0), 1, 0, dimmed != 0 ? vs_getRGB888(32, 32, 32) : vs_getRGB888(128, 128, 128),
             vs_getXY(x, y - 4), vs_getXY(x + 6, y - 4), vs_getXY(x, y + 6), vs_getXY(x + 6, y + 6), u, (u + 6), u | (10 << 8), (u + 6) | (10 << 8));
     }
 }
@@ -1865,8 +1866,8 @@ void _renderEnemyNo(int x, int y, int enemyNo, int dimmed)
     for (i = 2; i >= 0; --i, x -= 5) {
         int u = (digits[i] - 48) * 6;
 
-        vs_menu_ft4(-16, 0, dimmed != 0 ? getTPage(0, 1, 768, 0) : getTPage(0, 0, 768, 0),
-            dimmed != 0 ? getClut(880, 223) : getClut(832, 223), 1, 0, dimmed != 0 ? vs_getRGB888(32, 32, 32) : vs_getRGB888(128, 128, 128),
+        vs_menu_ft4(-16, 0, dimmed != 0 ? vs_iconsPage(1) : vs_iconsPage(0),
+            dimmed != 0 ? vs_fontClut(0, 48, 0) : vs_fontClut(0, 0, 0), 1, 0, dimmed != 0 ? vs_getRGB888(32, 32, 32) : vs_getRGB888(128, 128, 128),
             vs_getXY(x, y - 4), vs_getXY(x + 6, y - 4), vs_getXY(x, y + 6), vs_getXY(x + 6, y + 6), u, (u + 6), u | (10 << 8), (u + 6) | (10 << 8));
     }
 }
@@ -2738,11 +2739,11 @@ void _renderEnemyNavigation(int direction)
 
     if (_hideUi == 0) {
 
-        clut = getClut(896, 223);
+        clut = vs_fontClut(1, 0, 0);
 
         if (direction >= 2) {
             direction -= 2;
-            clut = getClut(912, 223);
+            clut = vs_fontClut(1, 16, 0);
         }
 
         if (direction != 0) {
@@ -2768,7 +2769,7 @@ void _renderEnemyNavigation(int direction)
 
         x -= 8;
 
-        vs_menu_ft4(0, 0, getTPage(0, 0, 768, 0), clut, 0, 1, 0, vs_getXY(x, 96), vs_getXY(x + 16, 96), vs_getXY(x, 112),
+        vs_menu_ft4(0, 0, vs_iconsPage(0), clut, 0, 1, 0, vs_getXY(x, 96), vs_getXY(x + 16, 96), vs_getXY(x, 112),
             vs_getXY(x + 16, 112), (direction * 16) | (48 << 8), ((direction * 16) + 16) | (48 << 8),
             (direction * 16) | (64 << 8), ((direction * 16) + 16) | (64 << 8));
     }

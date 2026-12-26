@@ -72,6 +72,13 @@ static void _drawClut(int xy, void* buffer, int wh, const char* name)
     pc_palette_upload(&rect, buffer, name);
 }
 
+/* The whole of a new w x h image named `name` (pc/src/images.h), from `words`. */
+static void _titleImage(const char* name, void* words, int w, int h) { pc_image_write(pc_image_create(name, w, h), 0, 0, w, h, words); }
+/* The title's copies of the interface (its file menu: the save screen and its card): title.ui_page0's page word (the icons, digits and
+ * words) with the blend mode, and the palette word of a CLUT in title.font0's last rows (`x` its first colour). */
+static u_short _titleIconsPage(int blend) { return pc_image_page_word(pc_image_named("title.ui_page0"), blend); }
+static u_short _titleFontClut(int x) { return pc_image_palette_word(pc_image_named("title.font0"), x, 223); }
+
 static void _readImage(int xy, void* buffer, int wh)
 {
     RECT rect;
@@ -386,7 +393,7 @@ static int _initMemcard(int init)
     case none:
         if (vs_main_cdSlotLoaded(cdQueueSlot)) {
             vs_main_freeCdQueueSlot(cdQueueSlot);
-            _drawImage(vs_getXY(800, 256), _spmcimg, vs_getWH(224, 256), "title.card_sheet");
+            _titleImage("title.card_sheet", _spmcimg, 224, 256);
             state = queueReady;
         }
         return 0;
@@ -509,14 +516,14 @@ static void _drawSaveInfoUI(int xy, enum vs_fileMenuUiIds_e id)
         vs_getXY(16, 9), vs_getXY(18, 9), vs_getXY(5, 7) };
 
     _drawSprt(xy, _saveInfoUVClut[id], _saveInfoWh[id],
-        getTPage(clut4Bit, semiTransparencyHalf, 768, 0));
+        _titleIconsPage(semiTransparencyHalf));
 }
 
 static void _drawInteger(int xy, u_int value, u_int placeDivisor)
 {
     do {
         _drawSprt(xy, vs_getUV0Clut(((value / placeDivisor) * 6), 0, 832, 223),
-            vs_getWH(6, 10), getTPage(0, 0, 768, 0));
+            vs_getWH(6, 10), _titleIconsPage(0));
         value = value % placeDivisor;
         placeDivisor /= 10;
         xy += 5;
@@ -592,8 +599,8 @@ static void _drawHPMP(int xy, enum statType_e stat, u_int currentValue, u_int ma
     placeDivisor = _digitDivisors[currentValueDigits];
     do {
         _drawSprt(xy - vs_getXY(0, 1),
-            (((currentValue / placeDivisor) << 3) + 64) | (getClut(832, 223) << 16),
-            vs_getWH(7, 12), getTPage(0, 0, 768, 0));
+            (((currentValue / placeDivisor) << 3) + 64) | (_titleFontClut(0) << 16),
+            vs_getWH(7, 12), _titleIconsPage(0));
         currentValue = currentValue % placeDivisor;
         placeDivisor /= 10;
         xy += 6;
@@ -981,8 +988,8 @@ static void _drawFileMenuElement(fileMenuElements_t* element)
             }
             _drawClut(vs_getXY(768, 227), locationClut, vs_getWH(256, 1), "title.location_palette");
             if (element->picture != 0) {
-                int cellXy, cellPage, cellU, cellV;
-                pc_save_picture_cell(element->picture - 1, &cellXy, &cellPage, &cellU, &cellV);
+                int cellPage, cellU, cellV;
+                cellPage = pc_save_picture_cell_page(element->picture - 1, &cellU, &cellV);
                 _drawSprt((element->x - 64) | y, cellU | (cellV << 8) | (int)((unsigned)PC_SAVE_PICTURE_CLUT(element->picture - 1) << 16), vs_getWH(64, 32),
                     cellPage | 0x100 | ((8 - element->outertextBlendFactor) << 19));
             } else if (location < 0) {
@@ -1041,7 +1048,7 @@ static void _drawFileMenuElement(fileMenuElements_t* element)
                 y += 13 << 16;
                 if (saveInfo->summary.stats.clearCount != 0) {
                     _drawSprt(y | 69, vs_getUV0Clut(240, 16, 912, 223), vs_getWH(16, 16),
-                        getTPage(clut4Bit, semiTransparencyHalf, 768, 0));
+                        _titleIconsPage(semiTransparencyHalf));
                 }
                 _drawSaveInfoUI(y | 240, vs_uiids_time);
                 var1 = saveInfo->summary.stats.gameTime.t.h;
@@ -1177,10 +1184,8 @@ static void _pcFileElement(fileMenuElements_t* element)
         record.number = _pcFileNo[slot];
     }
     if (element->picture != 0) {
-        int cellXy, cellPage;
         record.picture = 1;
-        pc_save_picture_cell(element->picture - 1, &cellXy, &cellPage, &record.picture_u, &record.picture_v);
-        record.picture_page = cellPage | 0x100;
+        record.picture_page = pc_save_picture_cell_page(element->picture - 1, &record.picture_u, &record.picture_v) | 0x100;
     }
     record.location = element->saveLocation;
     record.saving = _isSaving;
@@ -1351,7 +1356,7 @@ static void _drawFileMenu(int framebuf)
         PC_MENU_VIEW_NOW(_pcHandLayer(),
             _drawSprt(_selectCursorXy, vs_getUV0Clut(32, 48, 896, 223), vs_getWH(16, 16),
                 (_cursorFileOpSaturation[_selectCursorColor] << 16)
-                    | getTPage(clut4Bit, semiTransparencyHalf, 768, 0)));
+                    | _titleIconsPage(semiTransparencyHalf)));
         _selectCursorColor = (_selectCursorColor + 1) & 0xF;
         if (vs_main_buttonsPressed.all & PADRup) {
             vs_main_playSfxDefault(0x7E, VS_SFX_INVALID);
@@ -1497,9 +1502,8 @@ static void _pcBindPictures(void)
                                 : (_pcFiles[row].summary.base.slotState >= slotStateInUse
                                     && pc_save_picture_row(_pcSlots[row], _pcFileNo[row], pixels));
                 if (has) {
-                    int xy, page, u, v;
-                    pc_save_picture_cell(j, &xy, &page, &u, &v);
-                    _drawImage(xy, pixels, vs_getWH(PC_SAVE_PICTURE_W, PC_SAVE_PICTURE_H), "title.save_picture");
+                    pc_image_write(pc_image_named(PC_SAVE_PICTURES), pc_save_picture_cell_x(j), pc_save_picture_cell_y(j), PC_SAVE_PICTURE_W,
+                        PC_SAVE_PICTURE_H, pixels);
                     if (isNew) {
                         pc_save_picture_show_pending(j);
                     } else {
@@ -2301,11 +2305,11 @@ extern menuBg_t _saveMenuBg_clut;
 static void _initTitleCardScreen(void)
 {
     RECT rect;
-    _drawImage(vs_getXY(768, 0), &_uiTable.page0, vs_getWH(64, 224), "title.ui_page0");
-    _drawImage(vs_getXY(448, 256), &_uiTable.page1, vs_getWH(64, 256), "title.ui_page1");
-    _drawImage(vs_getXY(832, 0), &_fontTable[0], vs_getWH(64, 224), "title.font0");
-    _drawImage(vs_getXY(896, 0), &_fontTable[1], vs_getWH(64, 224), "title.font1");
-    _drawImage(vs_getXY(960, 66), _debugFont, vs_getWH(64, 158), "title.debug_font");
+    _titleImage("title.ui_page0", &_uiTable.page0, 64, 224);
+    _titleImage("title.ui_page1", &_uiTable.page1, 64, 256);
+    _titleImage("title.font0", &_fontTable[0], 64, 224);
+    _titleImage("title.font1", &_fontTable[1], 64, 224);
+    _titleImage("title.debug_font", _debugFont, 64, 158);
     _drawClut(vs_getXY(768, 227), &_saveMenuBg_clut.clut, vs_getWH(256, 1), "title.save_menu_palette");
     setRECT(&rect, 640, 256, 32, 240);
     pc_surface_clear(&rect, 0, 0, 0);

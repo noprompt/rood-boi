@@ -18,6 +18,7 @@
 #include <stdio.h>
 #include <libgpu.h>
 #include "pc/src/disc_text.h"
+#include "pc/src/game/interfaceImages.h"
 
 typedef struct {
     int unk0;
@@ -496,35 +497,27 @@ static int _topMenu(int init)
     return -1;
 }
 
+/* The help's sprite tiles (16 x 16 texels at 4 bits) fill three sheets, the next 16 tiles of a row in the next sheet, and 48 tiles a row
+ * (their names: host memory, out of the overlay's saved statics). */
+static char const* const _helpSheets[] __attribute__((section(".data.rood_host_names"))) = { "help.sprites.0", "help.sprites.1", "help.sprites.2" };
+
 static void _copySprites(u_long const* buffer, int count)
 {
-    RECT rect;
     int i;
 
-    i = 0;
-    rect.w = 4;
-    rect.h = 16;
-
     for (i = 0; i < count; ++i) {
-        rect.x = (i % 48) * 4 + 832;
-        rect.y = (i / 48) * 16 + 256;
-        pc_texture_upload(&rect, (u_long*)buffer, "help.sprites");
+        pc_image_write(pc_image_create(_helpSheets[(i / 16) % 3], 64, 256), (i % 16) * 4, (i / 48) * 16, 4, 16, buffer);
         buffer += 4 * 16 / 2;
     }
 }
 
+/* The help's CLUTs: 16 a row of help.palettes. */
 static void _copyCluts(u_long* buffer, int count)
 {
-    RECT rect;
     int i;
 
-    rect.w = 16;
-    rect.h = 1;
-
     for (i = 0; i < count; ++i) {
-        rect.x = (i % 16) * 16 + 768;
-        rect.y = i / 16 + 496;
-        pc_palette_upload(&rect, buffer, "help.palettes");
+        pc_image_write(pc_image_create("help.palettes", 256, 16), (i % 16) * 16, i / 16, 16, 1, buffer);
         buffer += 8;
     }
 }
@@ -669,8 +662,7 @@ static void _drawSprite(short* data)
     colors = *data++;
     clutPacked = *data++;
 
-    clutPacked =
-        ((((clutPacked % 16) << 4) + 0x300) >> 4) | (((clutPacked / 16) + 0x1F0) << 6);
+    clutPacked = pc_image_palette_word(pc_image_named("help.palettes"), (clutPacked % 16) * 16, clutPacked / 16);
 
     tileStride = 8;
 
@@ -697,8 +689,7 @@ static void _drawSprite(short* data)
             }
 
             spriteU0 = (*data / 16);
-            tPage = spriteU0;
-            tPage = tPage % 3 + 0x1D;
+            tPage = pc_image_page_word(pc_image_named(_helpSheets[spriteU0 % 3]), 0);
 
             if (colors == 16) {
                 spriteU = ((*data - (spriteU0 << 4)) << 16) >> 12;
@@ -823,8 +814,8 @@ static void _drawPaginationArrow(enum arrowType_e arrowType)
         }
     }
 
-    vs_menu_ft4(-7, 0, getTPage(clut4Bit, semiTransparencyHalf, 768, 0),
-        (vs_main_buttonsPreviousState & PADRleft) ? getClut(896, 223) : getClut(912, 223), 0, 1, 0, vs_getXY(152, y),
+    vs_menu_ft4(-7, 0, vs_iconsPage(semiTransparencyHalf),
+        (vs_main_buttonsPreviousState & PADRleft) ? vs_fontClut(1, 0, 0) : vs_fontClut(1, 16, 0), 0, 1, 0, vs_getXY(152, y),
         vs_getXY(168, y), vs_getXY(152, y + 16), vs_getXY(168, y + 16), (arrowType * 16) | (48 << 8),
         (arrowType * 16 + 16) | (48 << 8), (arrowType * 16) | (64 << 8), (arrowType * 16 + 16) | (64 << 8));
 }

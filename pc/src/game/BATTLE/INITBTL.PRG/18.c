@@ -262,41 +262,33 @@ static void vs_battle_applyLearnedActionUnlocks(void)
     }
 }
 
+/* One of SYSTEM.DAT's images: its header's size (a RECT's w, h; its place is the host's), then its words. */
+static void _systemImage(System_dat_h* buf, size_t offset, const char* name)
+{
+    RECT* p_hdr = (void*)buf + offset;
+    pc_image_write(pc_image_create(name, p_hdr->w, p_hdr->h), 0, 0, p_hdr->w, p_hdr->h, (u_long*)p_hdr + 2);
+}
+
 static void _loadSystemDat(void)
 {
-    RECT rect;
     RECT* p_hdr;
     System_dat_h* buf;
 
     buf = (System_dat_h*)vs_main_allocHeapR(VS_SYSTEM_DAT_SIZE);
     vs_main_diskLoadAsset(VS_SYSTEM_DAT_ASSET, VS_SYSTEM_DAT_SIZE, buf);
 
-    p_hdr = (void*)buf + buf->image0Offset;
-    setRECT(&rect, p_hdr->x, p_hdr->y, p_hdr->w, p_hdr->h);
-    pc_texture_upload(&rect, (u_long*)p_hdr + 2, "system.image0");
-
-    p_hdr = (void*)buf + buf->image1Offset;
-    setRECT(&rect, p_hdr->x, p_hdr->y, p_hdr->w, p_hdr->h);
-    pc_texture_upload(&rect, (u_long*)p_hdr + 2, "system.image1");
+    _systemImage(buf, buf->image0Offset, "interface.icons");
+    _systemImage(buf, buf->image1Offset, "interface.battle_sheet");
 
     p_hdr = (void*)buf + buf->paletteOffset;
     vs_main_loadClut((u_short*)p_hdr + 2, 0xF, 0, p_hdr->x);
 
-    p_hdr = (RECT*)((signed char*)buf + buf->image2Offset);
-    setRECT(&rect, p_hdr->x, p_hdr->y, p_hdr->w, p_hdr->h);
-    pc_texture_upload(&rect, (u_long*)p_hdr + 2, "system.image2");
+    _systemImage(buf, buf->image2Offset, "interface.grid0");
+    _systemImage(buf, buf->image3Offset, "interface.grid1");
+    _systemImage(buf, buf->image4Offset, "effect.system_sprites");
 
-    p_hdr = (void*)buf + buf->image3Offset;
-    setRECT(&rect, p_hdr->x, p_hdr->y, p_hdr->w, p_hdr->h);
-    pc_texture_upload(&rect, (u_long*)p_hdr + 2, "system.image3");
-
-    p_hdr = (void*)buf + buf->image4Offset;
-    setRECT(&rect, p_hdr->x, p_hdr->y, p_hdr->w, p_hdr->h);
-    pc_texture_upload(&rect, (u_long*)p_hdr + 2, "system.image4");
-
-    p_hdr = (void*)buf + buf->fixedImageOffset;
-    setRECT(&rect, 0x300, 0xF0, p_hdr->x, p_hdr->y);
-    pc_palette_upload(&rect, (u_long*)p_hdr + 1, "system.fixed_palettes");
+    p_hdr = (void*)buf + buf->fixedImageOffset; /* (a palette row: its header is its colours' count and its row count) */
+    pc_image_write(pc_image_create("interface.fixed_palettes", p_hdr->x, p_hdr->y), 0, 0, p_hdr->x, p_hdr->y, (u_long*)p_hdr + 1);
 
     vs_menu_frameworkInitGameInterface((void*)buf + buf->interfaceDataOffset);
     vs_main_freeHeapR(buf);

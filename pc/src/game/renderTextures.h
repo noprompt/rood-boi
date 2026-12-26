@@ -1,16 +1,17 @@
-#include "texture_t.h"
 #include "pc/src/game/menufLeaf.h"
 
+/* The includer gives its textures' words: _disPage(id, blend) the page word with the blend mode, _disClut(id, step) the palette word `step`
+ * CLUTs on (MENUF's from its images; ENDING's from its table). */
 #ifndef PC_MENUF_CALL /* (the classic hook: MENUF's 3B8.c, ENDING's D4.c) */
 #define PC_MENUF_CALL(op, x, y, tex, a, b, colours)
 #endif
 
-/* A leaf's texture page and palette from its map entry; `adds`: the entry's second palette (16 colours on, its transparent colour drawn) and the
+/* A leaf's texture page and palette from the includer's words; `adds`: the entry's second palette (16 colours on, its transparent colour drawn) and the
  * additive blend (getTPage abr 1). */
 static inline void _leafPalette(pc_item* poly, int texId, int adds)
 {
-    poly->clut = _disMap[texId].clut + (adds ? 1 : 0);
-    poly->mode = _disMap[texId].tpage | (adds ? 0x20 : 0);
+    poly->clut = _disClut(texId, adds ? 1 : 0);
+    poly->mode = _disPage(texId, adds ? 1 : 0);
 }
 
 void _renderTextureFadeInTint(int x, int y, int texId, P_CODE colors[])

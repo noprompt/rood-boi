@@ -5,6 +5,7 @@
 #include "pc/src/game/BATTLE/BATTLE.PRG/573B8.h"
 #include "pc/src/game/BATTLE/BATTLE.PRG/5BF94.h"
 #include "gpu.h"
+#include "pc/src/game/interfaceImages.h"
 #include "pc/src/game/menuItem.h"
 #include "pc/src/game/spriteItem.h"
 #include "pc/src/draw_items.h"
@@ -628,7 +629,7 @@ static void _renderItemMaterial(int materialId, int xy)
     int uv = (((materialId / 3) * 8) + 216) | ((((materialId % 3) * 8) + 200) << 8);
 
     vs_battle_spriteItem(NULL, 128, xy, vs_getWH(7, 7), VS_SPRITE_PAGE,
-        uv | (getClut(materialId == 2 ? 928 : 912, 223) << 16));
+        uv | (vs_fontClut(1, materialId == 2 ? 32 : 16, 0) << 16));
 }
 
 /**
@@ -1549,7 +1550,7 @@ int vs_mainMenu_renderRowLabel(
     }
 
     uvClut = (((character & 0x1FF) % 21) * 0xC) | (((character & 0x1FF) / 21) * 0xC00)
-           | (getClut(i + 896, 222) << 16);
+           | (vs_fontRowClut(i, 1) << 16);
 
     for (i = 0; i < 12; ++i) {
 

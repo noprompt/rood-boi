@@ -2130,9 +2130,8 @@ static void memory_cards_panel()
         ImGui::SliderFloat("Zoom", &pc_save_picture_zoom, 0.25f, 4.0f, "x%.2f");
         ImGui::SliderFloat("Shift across", &pc_save_picture_dx, -1.0f, 1.0f, "%.2f");
         ImGui::SliderFloat("Shift down", &pc_save_picture_dy, -1.0f, 1.0f, "%.2f");
-        ImGui::SliderInt2("Row picture VRAM x, y", pc_save_picture_vram, 0, 960);
         if (ImGui::IsItemHovered())
-            ImGui::SetTooltip("Settings save_picture_size, _hold, _light_radius, _light_strength, _zoom, _dx, _dy, _vram (x y).");
+            ImGui::SetTooltip("Settings save_picture_size, _hold, _light_radius, _light_strength, _zoom, _dx, _dy.");
         /* The camera each save location's picture is taken from (pc/assets/save_pictures/cameras.json; RPC save_picture_view). */
         static int location = 1;
         static char note[160];

@@ -6,7 +6,6 @@
 #define VS_MENUF_LEAF_H
 #include "common.h"
 #include "scratch.h"
-#include "texture_t.h"
 #include "pc/src/draw_items.h"
 
 #define PC_LEAF_DEPTH -7
@@ -25,17 +24,19 @@ static inline pc_item* _leafItem(int kind, int verts, int flags)
 }
 
 /* A texture's quad at (x, y): its corners and texels in the order the packets set them (setXY4, setUV4: the
- * quad's four points, left to right and top to bottom), the texels' bytes wrapping as the game's do. */
-static inline void _leafQuad(pc_item* item, int x, int y, const _texture_t* texture)
+ * quad's four points, left to right and top to bottom), the texels' bytes wrapping as the game's do. `texture`: any
+ * table entry with the texels' x, y, w, h (char fields, as the game's tables have them). */
+#define _leafQuad(item, x, y, texture) _leafQuadAt((item), (x), (y), (texture)->x, (texture)->y, (texture)->w, (texture)->h)
+static inline void _leafQuadAt(pc_item* item, int x, int y, char tx, char ty, char tw, char th)
 {
     item->x[0] = (short)x, item->y[0] = (short)y;
-    item->x[1] = (short)(texture->w + x), item->y[1] = (short)y;
-    item->x[2] = (short)x, item->y[2] = (short)(texture->h + y);
-    item->x[3] = (short)(texture->w + x), item->y[3] = (short)(texture->h + y);
-    item->u[0] = (unsigned char)texture->x, item->v[0] = (unsigned char)texture->y;
-    item->u[1] = (unsigned char)(texture->x + texture->w), item->v[1] = (unsigned char)texture->y;
-    item->u[2] = (unsigned char)texture->x, item->v[2] = (unsigned char)(texture->y + texture->h);
-    item->u[3] = (unsigned char)(texture->x + texture->w), item->v[3] = (unsigned char)(texture->y + texture->h);
+    item->x[1] = (short)(tw + x), item->y[1] = (short)y;
+    item->x[2] = (short)x, item->y[2] = (short)(th + y);
+    item->x[3] = (short)(tw + x), item->y[3] = (short)(th + y);
+    item->u[0] = (unsigned char)tx, item->v[0] = (unsigned char)ty;
+    item->u[1] = (unsigned char)(tx + tw), item->v[1] = (unsigned char)ty;
+    item->u[2] = (unsigned char)tx, item->v[2] = (unsigned char)(ty + th);
+    item->u[3] = (unsigned char)(tx + tw), item->v[3] = (unsigned char)(ty + th);
 }
 
 /* A drawing area item for `rect` (SetDrawArea's fields). */
