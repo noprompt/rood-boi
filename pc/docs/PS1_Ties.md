@@ -117,7 +117,8 @@ The game's time is a clock of its own (`pc/src/game_clock.c`), and it is the onl
 field's pace to its 59.94 Hz deadline and, while the game is held (paused by the RPC, the window without the focus, a
 photo mode pause), the wait between the held redraws, which an RPC request ends at once. A held game has no fields: the
 schedule stops and starts again with the next field. RPC `present_stats` `field_start_late_ms` and ROOD_PERF's frame
-work come from it.
+work come from it. The field's rate is data, not a TV constant (`pc/assets/game/clock.txt` `field_rate`, 59.94: a game
+step of 2 fields is 29.97 a second, owner decision D3, 2026-12-26); the presenters' pacing reads it from the clock too.
 
 **Player feels.** Game logic and the host's field work run one after the other. The renderer no longer does (it has
 its own thread), with a sound device neither does the sound driver, and the window system's event pump runs on the
@@ -183,9 +184,14 @@ counts ticks (animation, AI, timers).
 ## T3. Wall-clock time read as PS1 scanlines
 
 **Done 2026-11-08.** The game's elapsed-scanline read (`VSync(1)`, `vs_core_elapsedFrameCounterTicks`) is a fixed step
-per read from each vblank (`scanlines_now` in `pc/src/boot_runtime.c`), never the host's clock, so how much the AI does
+per read from each vblank (`work_ticks_now` in `pc/src/boot_runtime.c`), never the host's clock, so how much the AI does
 in a frame does not depend on the machine. A load's skipped wait restarts the count as the vblank would have
-(`pc_scanlines_new_field`).
+(`pc_work_ticks_new_field`).
+
+**Units (2026-12-26, C11).** The count is the field's work counter in work ticks, not NTSC lines: a named step per read
+(8) and a named budget per field (262), both game logic (the AI's choices and random steps hang on them). The credits'
+decoder's share is named (`creditsDecodeBudgetTicks`, ENDING D4.c). The title's busy wait for the beam to pass line 248
+(TITLE 22C.c `_initTitleScreen`) is gone: there is no beam, and the title uses none of the counter's values.
 
 ## T4. GPU packets and ordering tables
 

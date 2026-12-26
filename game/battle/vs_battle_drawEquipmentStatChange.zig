@@ -54,14 +54,15 @@ pub fn vs_battle_drawEquipmentStatChange(x_in: c_int, y_in: c_int, p: ?*v.D_800F
     x +%= 2;
     x +%= @as(c_int, pp.displayTextLen) *% 5;
 
-    const text: [*]i8 = @ptrCast(pp);
     var i: c_int = @as(c_int, pp.displayTextLen) -% 1;
     while (i >= 0) : ({
         i -%= 1;
         x -%= 5;
     }) {
-        // The digit byte is read at p + i + 20 (the C reads past displayText's four bytes); setClut(832, 223).
-        const glyph: c_int = (@as(c_int, text[@as(usize, @intCast(i)) + 20]) -% '0') *% 6;
+        // The record holds four digits (displayText); a longer number's digits past the fourth are not drawn (the original read on
+        // past the record, into the next one). setClut(832, 223).
+        if (i >= pp.displayText.len) continue;
+        const glyph: c_int = (@as(c_int, @as(i8, @bitCast(pp.displayText[@intCast(i)]))) -% '0') *% 6;
         piece(x, y -% 1, 6, 10, glyph, 0, 14324, rgb);
     }
 }

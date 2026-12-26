@@ -14,6 +14,7 @@
 // the plugin thread (lua_pipeline.cpp): tick_work picks them at the cut, and the
 // lists change only on the game's thread, under host_lock.
 #include "rl_internal.h"
+#include "game_clock.h" /* game time: pc_clock_seconds */
 
 #include <algorithm>
 #include <cctype>
@@ -201,6 +202,12 @@ int api_clock_game(lua_State* L)
     lua_pushnumber(L, game_time);
     return 1;
 }
+/* Game seconds a count of fields lasts (game_clock.h): a HUD element's age and life are in fields. */
+int api_clock_seconds(lua_State* L)
+{
+    lua_pushnumber(L, pc_clock_seconds(luaL_checknumber(L, 1)));
+    return 1;
+}
 int api_clock_real(lua_State* L)
 {
     lua_pushnumber(L, real_clock());
@@ -320,7 +327,7 @@ int emit_to(Plugin* p, const std::string& event, const Value& payload)
 
 std::vector<TickItem> tick_work(unsigned vsync, Value* payload)
 {
-    game_time += 1.0 / 59.94;
+    game_time += pc_clock_seconds(1);
     *payload = Value::new_table();
     payload->set("vsync", Value::integer(vsync));
     payload->set("game_time", Value::number(game_time));
@@ -435,6 +442,7 @@ void open_events(lua_State* L, Plugin*)
     lua_setfield(L, -2, "timer");
     lua_newtable(L);
     set_cfunction(L, -1, "game", api_clock_game);
+    set_cfunction(L, -1, "seconds", api_clock_seconds);
     set_cfunction(L, -1, "real", api_clock_real);
     set_cfunction(L, -1, "budget", api_clock_budget);
     lock_table(L);

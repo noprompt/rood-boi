@@ -2411,8 +2411,8 @@ static void handle_method(int peer, const char* request)
                 pc_qol_fast_travel_prompt_offset_y = (float)real;
             if (real_value(member(set, "prompt_scale"), &real) && real >= 0.1 && real <= 4)
                 pc_qol_fast_travel_prompt_scale = (float)real;
-            if (number_value(member(set, "prompt_hold"), &n) && n >= 1 && n <= 600)
-                pc_qol_fast_travel_prompt_hold = (int)n;
+            if (real_value(member(set, "prompt_seconds"), &real) && real > 0 && real <= 10)
+                pc_qol_fast_travel_prompt_seconds = (float)real;
             /* its look (as the settings qol_fast_travel_prompt_backdrop, _size, _stroke) */
             if (bool_value(member(set, "prompt_backdrop"), &flag))
                 pc_qol_fast_travel_prompt_backdrop = flag;

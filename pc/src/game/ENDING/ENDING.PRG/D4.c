@@ -1344,8 +1344,11 @@ static void vs_ending_creditsQueueIllustrationDecode(vs_ending_CreditsTimHeader*
     vs_ending_creditsQueuedTimDestination = arg0;
 }
 
+/* The decoder's share of a credits field: work ticks (main.h vs_main_elapsedTicks) since the frame began. */
+enum { creditsDecodeBudgetTicks = 200 };
+
 /* Incrementally decompresses the stream queued by vs_ending_creditsQueueIllustrationDecode, yielding
-   once the frame budget (200 VSync ticks since vs_ending_creditsDecodeBudgetStartTick) is used up.
+   once the field's budget (creditsDecodeBudgetTicks since vs_ending_creditsDecodeBudgetStartTick) is used up.
    Returns 1 when the end-of-stream marker (0x7F) is reached, 0 otherwise. */
 int vs_ending_creditsDecodeIllustrationStep(void)
 {
@@ -1363,7 +1366,7 @@ int vs_ending_creditsDecodeIllustrationStep(void)
     }
 
     while (1) {
-        if ((vs_main_elapsedTicks() - vs_ending_creditsDecodeBudgetStartTick) > 200) {
+        if ((vs_main_elapsedTicks() - vs_ending_creditsDecodeBudgetStartTick) > creditsDecodeBudgetTicks) {
             return 0;
         }
 

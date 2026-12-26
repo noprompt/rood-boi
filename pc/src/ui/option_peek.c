@@ -1,5 +1,6 @@
 /* The Option pages' preview (option_peek.h). */
 #include "option_peek.h"
+#include "../game_clock.h" /* game time: pc_clock_seconds */
 #include <stdio.h>
 #include <string.h>
 
@@ -82,7 +83,7 @@ float pc_option_peek_level(void)
     if (pc_ui_preview_fade <= 0.001f)
         level = target;
     else {
-        float step = (float)elapsed / 59.94f / pc_ui_preview_fade;
+        float step = pc_clock_seconds_f((float)elapsed) / pc_ui_preview_fade;
         level = target > level ? (level + step > target ? target : level + step)
                                : (level - step < target ? target : level - step);
     }

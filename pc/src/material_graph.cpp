@@ -10,6 +10,7 @@
 // frame: a value edit needs no new shader), entry 0 the game time. Everything here is CPU work;
 // the draw shaders (native_frag.glsl) call material_graph where a texel's cell carries a slot.
 #include "render_thread.h"
+#include "game_clock.h" /* game time: pc_clock_seconds */
 #include "present_guard.h"
 #include <memory>
 #include "material_graph.h"
@@ -602,7 +603,7 @@ bool emit_graph(const Graph& g, const std::vector<ParamInfo>& params, std::strin
         else if (n->type == "vertex_color") out += "    vec3 " + var(n->id, "color") + " = gi.vcolor;\n";
         else if (n->type == "normal") out += "    vec3 " + var(n->id, "normal") + " = gi.normal;\n";
         else if (n->type == "time") {
-            /* The game time (the table's entry 0: vsyncs / 60, paused with the game, an hour's loop) in this node's loop. */
+            /* The game time (the table's entry 0: game seconds, game_clock.h, paused with the game, an hour's loop) in this node's loop. */
             std::string loop = "max(" + source(*n, d->inputs[0]) + ", 0.001)";
             out += "    float " + var(n->id, "seconds") + " = mod(graph_values[0].x, " + loop + ");\n";
             out += "    float " + var(n->id, "phase") + " = " + var(n->id, "seconds") + " / " + loop + ";\n";
@@ -1145,10 +1146,10 @@ extern "C" const float* pc_material_graph_values(int* count)
         refresh_slots(); /* (an instance's value edited since the last poll: this frame shows it) */
         fill_values();
     }
-    /* The game time: vsyncs at 60 a second, so pausing holds it and a photo render
+    /* The game time (game_clock.h): the game's fields, so pausing holds it and a photo render
      * draws the same time every time; looped at TIME_WRAP to keep float precision. */
     unsigned v = pc_vsync_count ? pc_vsync_count() : 0;
-    table_values[0] = (float)fmod((double)v / 60.0, TIME_WRAP);
+    table_values[0] = (float)fmod(pc_clock_seconds(v), TIME_WRAP);
     if (count) *count = (int)refs.size();
     return table_values.data();
 }

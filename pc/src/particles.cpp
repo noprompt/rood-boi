@@ -2,6 +2,7 @@
 // the room's emitters (lighting items, their assets resolved), the frame the
 // renderers draw, OpenGL's CPU path, RPC particles.
 #include "view.h"
+#include "game_clock.h" /* game time: pc_clock_seconds */
 #include "present_guard.h"
 #include "present_header.h"
 #include "particles.h"
@@ -176,7 +177,7 @@ int index_of_id(const std::string& id)
 double game_seconds()
 {
     if (pc_vsync_count)
-        return pc_vsync_count() / 59.94;
+        return pc_clock_seconds(pc_vsync_count());
     return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
 }
 /* Seconds since entering the room (the fog's medium_time, unwrapped), or the fixed time. */

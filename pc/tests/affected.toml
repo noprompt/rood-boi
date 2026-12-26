@@ -823,6 +823,10 @@ paths = ["pc/tests/send_key.c", "pc/tests/send_mouse.c"]
 suites = ["input:*", "window_smoke"]
 
 [[rule]]
+paths = ["pc/src/game_clock.*", "pc/assets/game/clock.txt", "pc/tests/field_lateness_smoke.py"]
+suites = ["field_lateness_smoke", "present_pacing_smoke", "display_rate_smoke", "focus_pause_smoke", "determinism_smoke"]
+
+[[rule]]
 paths = ["pc/src/boot_window.c", "pc/src/host_thread.c"]
 suites = ["focus_pause_smoke", "window_smoke", "host_pump_stall_smoke", "cursor_autohide_smoke", "window_mode_smoke"]
 

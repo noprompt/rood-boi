@@ -1,6 +1,6 @@
 /* The game's clock (T1 W6: pc/docs/plans/2026-12-20-t1-host-off-the-game-thread.md).
  *
- * The game runs on NTSC fields (59.94 Hz). This is where its thread waits, and the only place: each field's pace to its deadline
+ * The game runs on fields, at the rate the data gives (pc/assets/game/clock.txt field_rate). This is where its thread waits, and the only place: each field's pace to its deadline
  * (pc_clock_field, from boot_window.c's pc_window_pace_field) and, while the game is held (paused by the RPC, the window without the
  * focus, a photo mode pause), the wait between the held loop's redraws, which a queued RPC request ends early (pc_clock_wait,
  * pc_clock_wake). The other things the game thread can block on are hand-offs to another thread's work, not time: the renderer's
@@ -16,7 +16,17 @@
 extern "C" {
 #endif
 
-#define PC_FIELD_NS 16683350LL /* an NTSC field (59.94 Hz) */
+/* The field's rate (fields a second) and length, from pc/assets/game/clock.txt, read once (any thread). The process stops if the file
+ * is missing or holds no rate: the game has no pace without it. */
+double pc_clock_field_rate(void);
+long long pc_clock_field_ns(void);
+
+/* Game time: the one clock the host times game-time things by (effects, the fog, lights, the camera, the HUD's fades, plugins'
+ * game_time, settings given in seconds). The game's own time is its count of fields (pc_vsync_count, which stops while the game is
+ * held and follows fast-forward); these turn a count of fields into seconds at the field rate, and back. */
+double pc_clock_seconds(double fields);
+float pc_clock_seconds_f(float fields);
+double pc_clock_fields(double seconds);
 
 long long pc_clock_now(void); /* monotonic nanoseconds */
 

@@ -2,6 +2,7 @@
 // by the room's characters, their attacks and spells. Off unless a volume
 // has sim=1.
 #include "fog_sim.h"
+#include "game_clock.h" /* game time: pc_clock_seconds */
 
 /* 32-bit builds: SSE maths here (x87 is several times slower for this loop). */
 #if defined(__i386__) && defined(__GNUC__) && !defined(__clang__)
@@ -26,7 +27,6 @@ namespace {
 using namespace rood_fog_sim;
 const int N = PC_FOG_SIM_GRID;
 const int SLOTS = 17; /* the game's actor slots (Ashley first) */
-const float VSYNC_DT = 1.0f / 59.94f;
 /* Tuning: subtle by default (a soft clearing at the feet, a short wake). */
 const float FOOT = 0.9f; /* an actor's footprint: its drop shadow's radius x this (Ashley: 48 -> 43 units) */
 const float FOOT_DEFAULT = 44; /* world units, when the game gives no radius */
@@ -269,14 +269,15 @@ void swirl(Sim& s, const Frame& f, float dt)
             w[j * N + i] = (V(i + 1, j) - V(i - 1, j) - U(i, j + 1) + U(i, j - 1)) * 0.5f;
     auto W = [&](int i, int j) { return fabsf(w[std::min(std::max(j, 0), N - 1) * N + std::min(std::max(i, 0), N - 1)]); };
     float eps = f.swirl * 1.0f;
+    const float fields = dt * (float)pc_clock_field_rate(); /* the swirl is per field of game time */
     for (int j = 1; j < N - 1; j++)
         for (int i = 1; i < N - 1; i++) {
             float gx = (W(i + 1, j) - W(i - 1, j)) * 0.5f, gz = (W(i, j + 1) - W(i, j - 1)) * 0.5f;
             float l = sqrtf(gx * gx + gz * gz) + 1e-5f;
             /* only where the fog is disturbed: settled fog stops curling (and sleeps) */
             float vort = w[j * N + i] * fminf(fabsf(s.d[j * N + i] - 1.0f) * 6.0f, 1.0f);
-            s.u[j * N + i] += eps * (gz / l) * vort * dt * 60.0f;
-            s.v[j * N + i] -= eps * (gx / l) * vort * dt * 60.0f;
+            s.u[j * N + i] += eps * (gz / l) * vort * fields;
+            s.v[j * N + i] -= eps * (gx / l) * vort * fields;
         }
     /* pressure: div u = lap p (open borders: p 0 outside) */
     /* padded by a cell of 0 all round: no bounds tests in the solve */
@@ -419,7 +420,7 @@ void track(Track& t, const float* p, unsigned vsync)
         t.last_moved = vsync, t.seen = true;
         t.velocity[0] = t.velocity[1] = 0;
     } else if (p[0] != t.last[0] || p[2] != t.last[2]) {
-        float dt = (vsync - t.last_moved) / 59.94f;
+        float dt = pc_clock_seconds_f((float)(vsync - t.last_moved));
         if (dt > 0 && dt < 0.5f) {
             t.velocity[0] = (p[0] - t.last[0]) / dt;
             t.velocity[1] = (p[2] - t.last[2]) / dt;
@@ -582,7 +583,7 @@ static bool step(const char* id, const Frame& frame, unsigned vsync)
     struct timespec t0, t1;
     clock_gettime(CLOCK_MONOTONIC, &t0);
     for (unsigned k = 0; k < steps; k++)
-        advance(s, frame, VSYNC_DT);
+        advance(s, frame, pc_clock_seconds_f(1));
     clock_gettime(CLOCK_MONOTONIC, &t1);
     s.stats.ms = (float)((t1.tv_sec - t0.tv_sec) * 1e3 + (t1.tv_nsec - t0.tv_nsec) * 1e-6);
     return true;

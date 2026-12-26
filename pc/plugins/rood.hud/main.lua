@@ -87,7 +87,7 @@ local function make_look()
       stretch = S("ui_text_labels_stretch"),
       color = 0xFFFFFF,
       stroke_color = 0x000000,
-      fade = 30, -- the last vsyncs of its life
+      fade = 0.5, -- the last game seconds of its life
     },
   }
 end
@@ -211,7 +211,7 @@ M.draw.notice = function(e, d)
   local w, h = d.measure(style.notice, e.text)
   local x0 = e.x - w * (e.corner % 3) * 0.5
   local y0 = e.y - h * (e.corner // 3) * 0.5
-  local left = e.life - e.age
+  local left = rood.clock.seconds(e.life - e.age) -- (age and life are in fields)
   local alpha = left < look.notice.fade and math.max(0, left / look.notice.fade) or 1
   d.text(style.notice, e.text, x0, y0, look.notice.color, alpha)
 end

@@ -1,4 +1,5 @@
 #include "blend_style.h"
+#include "game_clock.h" /* game time: pc_clock_seconds */
 #include "range_disk.h"
 #include "hud_figure.h"
 #include <mutex>
@@ -48,7 +49,8 @@ void pc_emissive_view_settings_write(FILE* f);
 extern int pc_fog_global; /* atmosphere.cpp */
 /* cutscene.cpp: the cutscene player's marks and the instant replay */
 extern int pc_take_interval, pc_take_marks_max, pc_take_budget_mb, pc_instant_replay, pc_instant_replay_seconds,
-    pc_instant_replay_interval, pc_cutscene_auto_advance, pc_cutscene_dialogue_hold;
+    pc_instant_replay_interval, pc_cutscene_auto_advance;
+extern float pc_cutscene_dialogue_seconds;
 extern float pc_fog_disturb[4]; /* atmosphere.cpp: the interactive fog's weights per source */
 extern int pc_fog_sim_budget;
 extern int pc_fog_volume_render, pc_fog_volume_steps, pc_fog_volume_steps_gl, pc_fog_volume_shadows; /* atmosphere.cpp */
@@ -305,10 +307,12 @@ static const char* const shortcut_menu_names[2] = { "hold", "tap" };
  * 1 top, 2 top right (default), 3 left, 4 centre, 5 right, 6 bottom left, 7
  * bottom, 8 bottom right; the plate's same corner or edge goes there), moved
  * by offset_x / _y (fractions of the picture's width / height, + right and
- * down), its size (x qol_fast_travel_prompt_size), and how many vsyncs it stays
- * after the field last offered travel (qol_fast_travel_prompt_hold, 8). */
+ * down), its size (x qol_fast_travel_prompt_size), and how long it stays after
+ * the field last offered travel (qol_fast_travel_prompt_seconds, 0.13: game time,
+ * whole fields). */
 int pc_qol_fast_travel = 1, pc_qol_fast_travel_cost = 0, pc_qol_fast_travel_flat = 15, pc_qol_fast_travel_prompt = 1,
-    pc_qol_fast_travel_prompt_anchor = 2, pc_qol_fast_travel_prompt_hold = 8;
+    pc_qol_fast_travel_prompt_anchor = 2;
+float pc_qol_fast_travel_prompt_seconds = 0.13f;
 /* The Travel prompt's look (fast_travel_prompt.cpp): drawn like the HUD's
  * own words, the HUD labels' font (ui_text_labels_font), outlined, no plate
  * unless qol_fast_travel_prompt_backdrop; sizes in the menus' layout units
@@ -534,7 +538,7 @@ const Entry entries[] = {
     I("interpolate", pc_hw_interpolate),
     I("present_rate", pc_present_rate),
     I("render_thread", pc_render_thread), // 2 (default) the renderer on its own thread, async; 1 lockstep (the game thread waits for each call); 0 the renderer on the game's thread (render_thread.h)
-    I("present_pacing", pc_present_pacing), // 0 classic (59.94 Hz deadlines), 1 display (default) (the display's vblank, real-time phase)
+    I("present_pacing", pc_present_pacing), // 0 classic (the fields' deadlines), 1 display (default) (the display's vblank, real-time phase)
     I("smooth_textures", pc_hw_texture_filter),
     I("ui_subpixel", pc_ui_subpixel),
     I("ui_outline_boost", pc_ui_outline_boost),
@@ -607,7 +611,7 @@ const Entry entries[] = {
     I("instant_replay_seconds", pc_instant_replay_seconds),
     I("instant_replay_interval", pc_instant_replay_interval),
     I("cutscene_auto_advance", pc_cutscene_auto_advance),
-    I("cutscene_dialogue_hold", pc_cutscene_dialogue_hold),
+    F("cutscene_dialogue_seconds", pc_cutscene_dialogue_seconds),
     I("native_actor_order", pc_native_actor_order),
     F("native_actor_window", pc_native_actor_window),
     I("baked_estimate", pc_baked_estimate),
@@ -822,7 +826,7 @@ const Entry entries[] = {
     F("qol_fast_travel_prompt_offset_x", pc_qol_fast_travel_prompt_offset_x), /* fractions of the picture */
     F("qol_fast_travel_prompt_offset_y", pc_qol_fast_travel_prompt_offset_y),
     F("qol_fast_travel_prompt_scale", pc_qol_fast_travel_prompt_scale),
-    I("qol_fast_travel_prompt_hold", pc_qol_fast_travel_prompt_hold), /* vsyncs after the last poll */
+    F("qol_fast_travel_prompt_seconds", pc_qol_fast_travel_prompt_seconds), /* game seconds after the last poll */
     I("qol_fast_travel_prompt_backdrop", pc_qol_fast_travel_prompt_backdrop), /* the menus' hint plate */
     F("qol_fast_travel_prompt_size", pc_qol_fast_travel_prompt_size), /* layout units */
     F("qol_fast_travel_prompt_stroke", pc_qol_fast_travel_prompt_stroke), /* the outline (0: none) */
@@ -935,6 +939,15 @@ int apply_line(const char* line, int* scale, bool now)
             pc_display_choose(value.c_str());
         else if (key[0] == 'f' && pc_fullscreen_mode_choose)
             pc_fullscreen_mode_choose(value.c_str());
+        return 1;
+    }
+    /* Durations once given in vsyncs, now in game seconds (game_clock.h): an old file's value is converted. */
+    if (!strcmp(key, "qol_fast_travel_prompt_hold")) {
+        pc_qol_fast_travel_prompt_seconds = (float)pc_clock_seconds(atof(rest));
+        return 1;
+    }
+    if (!strcmp(key, "cutscene_dialogue_hold")) {
+        pc_cutscene_dialogue_seconds = (float)pc_clock_seconds(atof(rest));
         return 1;
     }
     if (!strcmp(key, "vsync") || !strcmp(key, "remember_window")) { /* 0 | 1 */

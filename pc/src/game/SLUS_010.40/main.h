@@ -501,7 +501,7 @@ extern vs_main_stickPos vs_main_stickPosBuf;
  * Zero waits for the next boundary. One only reads the timer. */
 int vs_main_waitFrames(int frames);
 int vs_main_frameCount(void); /* vertical blanks since the program started */
-int vs_main_elapsedTicks(void); /* the scanline timer since the last blocking wait */
+int vs_main_elapsedTicks(void); /* the field's work counter (work ticks used since the field began; boot_runtime.c) */
 
 int vs_main_gametimeUpdate(int vsync);
 void vs_main_jumpToBattle(void);

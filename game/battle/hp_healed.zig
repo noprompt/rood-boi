@@ -4,10 +4,16 @@ const psx = @import("common").psx;
 const v = @import("views_146C");
 const c = @import("c_146C");
 
+/// A table's entry for the hit's affinity (sourceAffinity: the hit's affinity less 1). A hit without one (affinity 0, so
+/// sourceAffinity 0xFF) has no entry: 0. (The original read past the table's end, into whatever the build laid after it.)
+fn affinityTerm(table: anytype, affinity: u8) c_int {
+    return if (affinity < table.len) @as(c_int, table[affinity]) else 0;
+}
+
 /// orig: _hpHealed (pc/src/game/BATTLE/BATTLE.PRG/146C.c)
 /// The HP that hit `nHit` of `action` restores from `source` to `target` (a stat calculator): the source's
 /// intelligence with its weapon (if drawn) and accessory against the target's intelligence, armour and shield
-/// (if drawn) by the hit's type and affinity, through vs_battle_applyDamageGemMultiplier, never below 0; with `withRandMod` a smoothed
+/// (if drawn) by the hit's type and affinity (none: no affinity terms), through vs_battle_applyDamageGemMultiplier, never below 0; with `withRandMod` a smoothed
 /// spread of -5..5 and, on the first hit, the target's affinity reaction (vs_items_growDefenderEquipmentRatings).
 pub fn hpHealed(action: ?*v.vs_action_t, source: ?*v._hitEntity_t, target: ?*v._hitEntity_t, nHit: c_int, withRandMod: c_int) callconv(.c) c_short {
     const act = action.?;
@@ -27,13 +33,14 @@ pub fn hpHealed(action: ?*v.vs_action_t, source: ?*v._hitEntity_t, target: ?*v._
     sp18.@"type" = psx.conv(u8, psx.getBits(hit, "type"));
     sp18.sourceAffinity = psx.conv(u8, @as(c_int, psx.getBits(hit, "affinity")) -% 1);
     sp18.value = psx.conv(i16, sourceActor.intelligence);
-    // affinity 0 makes sourceAffinity 0xFF: every affinity table below is then read past its end, as in the C
+    // affinity 0 (none) makes sourceAffinity 0xFF: no affinity table has an entry for it (affinityTerm: 0). The
+    // affinity reaction below still runs for it (kind 255: vs_items_growDefenderEquipmentRatings' defined path)
     const affinity = sp18.sourceAffinity;
 
     if (psx.at(actors, sourceActor.actorId).*.?.weaponDrawn & 1 != 0) {
         sp18.value = psx.conv(i16, @as(c_int, sp18.value) +% sourceActor.weapon.currentInt);
         if (affinity != 0) {
-            sp18.weaponAffinity = psx.at(&sourceActor.weapon.classAffinityCurrent.affinity[0], affinity).*;
+            sp18.weaponAffinity = psx.conv(i16, affinityTerm(&sourceActor.weapon.classAffinityCurrent.affinity[0], affinity));
         }
         // Original bug: with sourceAffinity 0 (the hit's affinity 1) weaponAffinity is read uninitialised (the
         // object keeps a caller's register): 0 here (PORTING.md §11.4).
@@ -53,7 +60,7 @@ pub fn hpHealed(action: ?*v.vs_action_t, source: ?*v._hitEntity_t, target: ?*v._
 
     sp18.value = psx.conv(i16, @as(c_int, sp18.value) +% sourceActor.accessory.currentInt);
     sp18.weaponDamage = psx.conv(i16, @as(c_int, sp18.weaponDamage) +%
-        (@as(c_int, psx.at(&sourceActor.accessory.types, sp18.@"type").*) +% psx.at(&sourceActor.accessory.affinities, affinity).*));
+        (@as(c_int, psx.at(&sourceActor.accessory.types, sp18.@"type").*) +% affinityTerm(&sourceActor.accessory.affinities, affinity)));
     sp18.weaponDamage = psx.conv(i16, @divTrunc(@as(c_int, sp18.weaponDamage), 4) +% 100);
     sp18.mediatingStat = psx.conv(i16, targetActor.intelligence);
     sp18.armorStat = limbp.armor.currentInt;
@@ -67,8 +74,8 @@ pub fn hpHealed(action: ?*v.vs_action_t, source: ?*v._hitEntity_t, target: ?*v._
         sp18.armorStatFactor = psx.conv(i16, @as(c_int, psx.at(&limbp.armor.types, sp18.@"type").*) +% 100);
     }
     if (affinity != 0) {
-        sp18.statFactor = psx.conv(i16, @as(c_int, sp18.statFactor) +% psx.at(&limbp.affinities, affinity).*);
-        sp18.armorStatFactor = psx.conv(i16, @as(c_int, sp18.armorStatFactor) +% psx.at(&limbp.armor.classAffinityCurrent.affinity[0], affinity).*);
+        sp18.statFactor = psx.conv(i16, @as(c_int, sp18.statFactor) +% affinityTerm(&limbp.affinities, affinity));
+        sp18.armorStatFactor = psx.conv(i16, @as(c_int, sp18.armorStatFactor) +% affinityTerm(&limbp.armor.classAffinityCurrent.affinity[0], affinity));
     }
     if (limbp.armor.maxDp != 0) {
         sp18.armorStatFactor = psx.conv(i16, @as(c_int, sp18.armorStatFactor) -% @divTrunc(@divTrunc((@as(c_int, limbp.armor.maxDp) -% limbp.armor.currentDp) *% 100, @as(c_int, limbp.armor.maxDp)), 4));
@@ -80,7 +87,7 @@ pub fn hpHealed(action: ?*v.vs_action_t, source: ?*v._hitEntity_t, target: ?*v._
             sp18.shieldStatFactor = psx.conv(i16, @as(c_int, sp18.shieldStatFactor) +% psx.at(&targetActor.shield.types, sp18.@"type").*);
         }
         if (affinity != 0) {
-            sp18.shieldStatFactor = psx.conv(i16, @as(c_int, sp18.shieldStatFactor) +% psx.at(&targetActor.shield.classAffinityCurrent.affinity[0], affinity).*);
+            sp18.shieldStatFactor = psx.conv(i16, @as(c_int, sp18.shieldStatFactor) +% affinityTerm(&targetActor.shield.classAffinityCurrent.affinity[0], affinity));
         }
         if (targetActor.shield.maxDp != 0) {
             sp18.shieldStatFactor = psx.conv(i16, @as(c_int, sp18.shieldStatFactor) -% @divTrunc(@divTrunc((@as(c_int, targetActor.shield.maxDp) -% targetActor.shield.currentDp) *% 100, @as(c_int, targetActor.shield.maxDp)), 4));
@@ -92,7 +99,7 @@ pub fn hpHealed(action: ?*v.vs_action_t, source: ?*v._hitEntity_t, target: ?*v._
 
     sp18.mediatingStat = psx.conv(i16, @as(c_int, sp18.mediatingStat) +% targetActor.accessory.currentInt);
     sp18.statFactor = psx.conv(i16, @as(c_int, sp18.statFactor) +%
-        (@as(c_int, psx.at(&targetActor.accessory.types, sp18.@"type").*) +% psx.at(&targetActor.accessory.affinities, affinity).*));
+        (@as(c_int, psx.at(&targetActor.accessory.types, sp18.@"type").*) +% affinityTerm(&targetActor.accessory.affinities, affinity)));
     var attack = @divTrunc(@as(c_int, sp18.value) *% sp18.weaponDamage, 100);
     attack = @divTrunc(attack *% (@as(c_int, psx.getBits(hit, "statFactor")) *% 10 +% 100), 100);
     var defense = (@as(c_int, sp18.mediatingStat) -% 20) *% sp18.statFactor;

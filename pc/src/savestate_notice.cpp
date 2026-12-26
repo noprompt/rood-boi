@@ -6,6 +6,7 @@
 // the HP and MP row (the game's own HUD keeps the top left), fading out at the end of its life. With the classic look it is not offered to claims (there is no game hook to
 // draw it in the classic flavour): this draws it. Called from dev_overlay.cpp's frame.
 #include "view.h"
+#include "game_clock.h" // game time: pc_clock_seconds_f
 #include "hud/hud.h"
 #include "ui/ui_draw_internal.h"
 #include "ui_text.h"
@@ -21,7 +22,7 @@ namespace {
 using namespace uidraw;
 
 // The look of the fallback (the menus' layout units, 720 high).
-const float NOTICE_SIZE = 26.0f, NOTICE_STROKE = 2.5f, NOTICE_FADE = 30.0f;
+const float NOTICE_SIZE = 26.0f, NOTICE_STROKE = 2.5f, NOTICE_FADE = 0.5f; // the fade: the last game seconds of its life
 const float NOTICE_TOP = 30.0f; // the picture's pixels (240 high): below the HP and MP bars
 bool claimed_now;
 
@@ -89,7 +90,8 @@ extern "C" void pc_savestate_notice_draw(void)
     f.W = pc_view_logical_w(pc_view_n());
     f.k = std::fmin(pc_gl_view[2] / f.W, pc_gl_view[3] / 720.0f);
     f.ox = pc_gl_view[0] + (pc_gl_view[2] - f.W * f.k) * 0.5f, f.oy = (float)pc_gl_view[1];
-    float fade = life - age < NOTICE_FADE ? (life - age) / NOTICE_FADE : 1.0f;
+    float left = pc_clock_seconds_f((float)(life - age));
+    float fade = left < NOTICE_FADE ? left / NOTICE_FADE : 1.0f;
     unsigned alpha = (unsigned)(std::fmax(0.0f, std::fmin(1.0f, fade)) * 255.0f + 0.5f) << 24;
     unsigned fill = 0x00FFFFFFu | alpha, edge = 0x00000000u | alpha;
     static char buf[PC_HUD_TEXT];

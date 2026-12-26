@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <time.h>
 
+#define CLOCK_DATA "pc/assets/game/clock.txt"
 #define RESTART_LATE_NS 100000000LL /* a field this late starts the schedule again from itself */
 #define PERF_FIELDS 300
 
@@ -18,6 +19,42 @@ static struct {
     int on, count, over;
     long long sum, max, woke; /* woke: when the last pace returned (0: none to measure from: the first field, a hold) */
 } perf = { -1, 0, 0, 0, 0, 0 };
+
+/* The field's rate and length (game_clock.h). */
+static double field_rate;
+static long long field_ns;
+static pthread_once_t rate_once = PTHREAD_ONCE_INIT;
+
+static void rate_load(void)
+{
+    FILE* f = fopen(CLOCK_DATA, "r");
+    char line[256];
+    while (f && fgets(line, sizeof line, f)) {
+        double hz;
+        if (sscanf(line, " field_rate %lf", &hz) == 1 && hz > 0)
+            field_rate = hz;
+    }
+    if (f)
+        fclose(f);
+    if (field_rate <= 0) {
+        fprintf(stderr, "[clock] %s: no field_rate: the game has no pace\n", CLOCK_DATA);
+        exit(1);
+    }
+    field_ns = (long long)(1e9 / field_rate + 0.5);
+}
+double pc_clock_field_rate(void)
+{
+    pthread_once(&rate_once, rate_load);
+    return field_rate;
+}
+long long pc_clock_field_ns(void)
+{
+    pthread_once(&rate_once, rate_load);
+    return field_ns;
+}
+double pc_clock_seconds(double fields) { return fields / pc_clock_field_rate(); }
+float pc_clock_seconds_f(float fields) { return fields / (float)pc_clock_field_rate(); }
+double pc_clock_fields(double seconds) { return seconds * pc_clock_field_rate(); }
 
 long long pc_clock_now(void)
 {
@@ -52,7 +89,7 @@ static int perf_note(long long now)
     long long work = now - perf.woke;
     perf.sum += work;
     perf.max = work > perf.max ? work : perf.max;
-    perf.over += work > PC_FIELD_NS;
+    perf.over += work > pc_clock_field_ns();
     if (++perf.count < PERF_FIELDS)
         return 0;
     fprintf(stderr, "[perf] frame work avg %.2f ms, max %.2f ms, %d/%d over budget\n", perf.sum / PERF_FIELDS / 1e6, perf.max / 1e6,
@@ -76,7 +113,7 @@ int pc_clock_field(int fields)
         deadline_ns = now; /* the schedule starts with this field */
         late_note(0);
     } else {
-        deadline_ns += PC_FIELD_NS * fields;
+        deadline_ns += pc_clock_field_ns() * fields;
         long long behind = now - deadline_ns;
         late_note(behind);
         if (behind > RESTART_LATE_NS)

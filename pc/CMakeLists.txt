@@ -288,24 +288,26 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     foreach(variant IN ITEMS ui_settings_probe ui_settings_probe_hooks)
         add_executable(${variant} tests/ui_settings_probe.cpp tests/ui_settings_stubs.cpp src/ui/ui_settings.cpp
             src/ui/option_pages.cpp src/ui/option_actions.c src/ui/option_style.c src/display_confirm.c src/cursor_autohide.c
-            src/ui/ui_tint.cpp src/antialias.c src/camera_stick.c src/boot_controller.c)
+            src/ui/ui_tint.cpp src/antialias.c src/camera_stick.c src/game_clock.c src/boot_controller.c)
         target_include_directories(${variant} PRIVATE src tests third_party/SDL3/include)
         target_compile_features(${variant} PRIVATE cxx_std_17)
         target_compile_options(${variant} PRIVATE -Wall -Wextra -Werror)
         target_link_libraries(${variant} PRIVATE m)
         add_test(NAME ${variant} COMMAND ${variant})
+        set_tests_properties(${variant} PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/..) # (the game clock's data)
     endforeach()
     target_compile_definitions(ui_settings_probe_hooks PRIVATE UI_SETTINGS_PROBE_HOOKS)
     # The Option pages model (pc/src/ui/option_pages.cpp) over the same catalog:
     # the C++ fallback pages against today's System pages, ordering, cycles.
     add_executable(option_pages_probe tests/option_pages_probe.cpp tests/ui_settings_stubs.cpp src/ui/option_pages.cpp
-        src/ui/option_actions.c src/ui/ui_settings.cpp src/ui/ui_tint.cpp src/antialias.c src/camera_stick.c
+        src/ui/option_actions.c src/ui/ui_settings.cpp src/ui/ui_tint.cpp src/antialias.c src/camera_stick.c src/game_clock.c
         src/boot_controller.c src/ui/option_style.c src/display_confirm.c src/cursor_autohide.c)
     target_include_directories(option_pages_probe PRIVATE src tests third_party/SDL3/include)
     target_compile_features(option_pages_probe PRIVATE cxx_std_17)
     target_compile_options(option_pages_probe PRIVATE -Wall -Wextra -Werror)
     target_link_libraries(option_pages_probe PRIVATE m)
     add_test(NAME option_pages_probe COMMAND option_pages_probe)
+    set_tests_properties(option_pages_probe PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/..) # (the game clock's data)
 endif()
 
 # "Keep these settings?" for risky display changes (display_confirm.c) against a fake clock.
@@ -321,11 +323,12 @@ target_compile_options(classic_parity_probe PRIVATE -Wall -Wextra -Werror)
 add_test(NAME classic_parity_probe COMMAND classic_parity_probe)
 
 # The right-stick camera's logic (camera_stick.c) against a fake game camera.
-add_executable(camera_stick_probe tests/camera_stick_probe.c src/camera_stick.c)
+add_executable(camera_stick_probe tests/camera_stick_probe.c src/camera_stick.c src/game_clock.c)
 target_include_directories(camera_stick_probe PRIVATE src)
 target_compile_options(camera_stick_probe PRIVATE -Wall -Wextra -Werror)
 target_link_libraries(camera_stick_probe PRIVATE m)
 add_test(NAME camera_stick_probe COMMAND camera_stick_probe)
+set_tests_properties(camera_stick_probe PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/..) # (the game clock's data)
 
 # The map screen's right stick and triggers (ui/map_pad.c, Map controls Modern / Original).
 add_executable(map_pad_probe tests/map_pad_probe.c src/ui/map_pad.c)
@@ -414,13 +417,14 @@ set(ROOD_LUA_RUNTIME src/lua/lua_limits.cpp src/lua/lua_value.cpp src/lua/lua_ru
     src/lua/lua_test.cpp src/lua/lua_rpc.cpp src/lua/lua_api_table.cpp src/lua/lua_view.cpp src/lua/lua_pipeline.cpp src/lua/lua_api_hud.cpp src/lua/lua_api_game.cpp src/lua/lua_api_battle.cpp src/lua/lua_api_follow_camera.cpp src/lua/lua_api_effects.cpp src/lua/lua_api_menu_ext.cpp src/lua/lua_api_plugins.cpp src/lua/lua_api_player.cpp src/lua/lua_bench.cpp src/lua/lua_repl.cpp
     src/lua/lua_api_photo.cpp src/lua/lua_photo_camera.cpp src/lua/lua_photo_post.cpp src/lua/lua_photo_ui.cpp
     src/lua/lua_photo_capture.cpp src/lua/lua_photo_input.cpp
-    src/hud/hud_elements.cpp src/hud/ui_look.cpp)
+    src/hud/hud_elements.cpp src/hud/ui_look.cpp src/game_clock.c)
 find_package(Threads REQUIRED)
 add_executable(lua_probe tests/lua_probe.cpp ${ROOD_LUA_RUNTIME} src/ui/vs_encode.c)
 target_include_directories(lua_probe PRIVATE src src/lua)
 target_link_libraries(lua_probe PRIVATE rood_lua Threads::Threads)
 target_compile_options(lua_probe PRIVATE -Wall -Wextra -Werror)
 add_test(NAME lua_probe COMMAND lua_probe ${CMAKE_CURRENT_BINARY_DIR}/lua_probe_scratch)
+set_tests_properties(lua_probe PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/..) # (the game clock's data)
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     # rood.menu (lua_api_menu.cpp) over the real settings catalog and Option page model: the
     # shipped rood.options plugin against the C++ fallback, validation, actions, hot reload.
@@ -433,6 +437,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_compile_options(lua_menu_probe PRIVATE -Wall -Wextra -Werror)
     add_test(NAME lua_menu_probe COMMAND lua_menu_probe ${CMAKE_CURRENT_BINARY_DIR}/lua_menu_probe_scratch
         ${CMAKE_CURRENT_SOURCE_DIR}/plugins)
+    set_tests_properties(lua_menu_probe PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/..) # (the game clock's data)
 endif()
 
 # TEMPORARY: the GTE value functions against the old register interface

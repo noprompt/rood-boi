@@ -4,6 +4,7 @@
 // `environment` {fog, volumes} reads and sets them, the renderers read
 // pc_medium_gpu_get (with the room's uniform haze, a room setting).
 #include "atmosphere.h"
+#include "game_clock.h" /* game time: pc_clock_seconds */
 
 #include <math.h>
 #include <stdio.h>
@@ -196,10 +197,10 @@ double now_seconds()
     clock_gettime(CLOCK_MONOTONIC, &t);
     return t.tv_sec + t.tv_nsec * 1e-9;
 }
-/* Game seconds: vsyncs at 59.94 Hz (the fog stops when the game pauses,
+/* Game seconds: the game's fields (game_clock.h; the fog stops when the game pauses,
  * follows fast-forward and never depends on the presented frame rate);
  * the wall clock without the game's counter. */
-double game_seconds() { return pc_vsync_count ? pc_vsync_count() / 59.94 : now_seconds(); }
+double game_seconds() { return pc_vsync_count ? pc_clock_seconds(pc_vsync_count()) : now_seconds(); }
 /* Seconds the fog has drifted in this room (small numbers: the noise keeps
  * its precision), or the fixed time. */
 float medium_time()
@@ -848,8 +849,9 @@ static void fog_preview(void)
     }
     owed += now - last;
     last = now;
-    for (int k = 0; owed >= 1 / 59.94 && k < 4; k++) {
-        owed -= 1 / 59.94;
+    const double field = pc_clock_seconds(1);
+    for (int k = 0; owed >= field && k < 4; k++) {
+        owed -= field;
         rood_fog_sim::preview_tick();
         fog_tick();
     }

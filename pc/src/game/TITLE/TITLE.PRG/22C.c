@@ -2799,10 +2799,9 @@ static void _copyTitleBgData(void)
 
 enum { titleMenuDrawX = 512, titleMenuDrawY = 0 };
 
+/* (The original waited here for the beam to pass line 248 before changing the display; there is no beam.) */
 static void _initTitleScreen(void)
 {
-    while (vs_main_elapsedTicks() < 248)
-        ;
     vs_main_setDisplay(PC_FRAME_TITLE_MENU, &(RECT) { 0, 16, 512, 480 }, 224, 1);
     vs_main_setDrawArea(PC_FRAME_TITLE_MENU, NULL, 10, 0, 0, 0, 0);
 }

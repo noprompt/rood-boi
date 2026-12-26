@@ -8,25 +8,10 @@
 #include "gte_value_core.h"
 
 
-/* The projection the game has set (SetGeomOffset, SetGeomScreen, InitGeom): kept in step with the registers by
- * rood_gte_screen_written (psycross CTC2), and what the value functions read. Game state, with the registers. */
+/* The projection the game has set (vs_gte_reset_projection, the origin, distance and depth cue setters, and PsyCross's
+ * SetGeomOffset, SetGeomScreen, SetDQA and SetDQB): a record, never a register. The value functions load it into their
+ * private set; no register set holds it between calls. Game state. */
 static vs_gte_screen frame_screen;
-
-extern "C" void rood_gte_screen_written(int reg)
-{
-    /* Only writes to the game's own registers: a value call's private set is not the game's. */
-    if (gte_cur)
-        return;
-    switch (reg) {
-    case 24: frame_screen.ofx = gte_scratch.CP2C.p[24].sd; break;
-    case 25: frame_screen.ofy = gte_scratch.CP2C.p[25].sd; break;
-    case 26: frame_screen.h = gte_scratch.CP2C.p[26].sw.l; break;
-    case 27: frame_screen.dqa = gte_scratch.CP2C.p[27].sw.l; break;
-    case 28: frame_screen.dqb = gte_scratch.CP2C.p[28].sd; break;
-    case 29: frame_screen.zsf3 = gte_scratch.CP2C.p[29].sw.l; break;
-    case 30: frame_screen.zsf4 = gte_scratch.CP2C.p[30].sw.l; break;
-    }
-}
 
 static void load_view(GTERegisters& regs, const vs_gte_view* view)
 {
@@ -203,13 +188,27 @@ extern "C" void vs_gte_set_projection_distance(int distance)
     frame_screen.h = (short)distance;
 }
 
-/* SetGeomOffset and SetGeomScreen: the record is set; the registers are not written. */
+/* The depth cue (DQA, a 16-bit coefficient; DQB, 8.24) and the depth averages' scales (16-bit), as the registers held them. */
+extern "C" void vs_gte_set_depth_cue(int dqa, int dqb)
+{
+    frame_screen.dqa = (short)dqa;
+    frame_screen.dqb = dqb;
+}
+extern "C" void vs_gte_set_depth_scale(int zsf3, int zsf4)
+{
+    frame_screen.zsf3 = (short)zsf3;
+    frame_screen.zsf4 = (short)zsf4;
+}
+
+/* PsyCross's SetGeomOffset (16.16), SetGeomScreen, SetDQA and SetDQB: the record is set; the registers are not written. */
 extern "C" void rood_gte_screen_set(int reg, int value)
 {
     switch (reg) {
     case 24: frame_screen.ofx = value; break;
     case 25: frame_screen.ofy = value; break;
     case 26: vs_gte_set_projection_distance(value); break;
+    case 27: frame_screen.dqa = (short)value; break;
+    case 28: frame_screen.dqb = value; break;
     }
 }
 

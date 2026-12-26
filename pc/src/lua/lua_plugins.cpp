@@ -13,6 +13,7 @@
 // registered gone first); the tunables
 // (settings plugin_*); and the game's entry points (lua_runtime.h).
 #include "rl_internal.h"
+#include "game_clock.h" /* game time: pc_clock_seconds */
 #include "light_prefabs.h"
 #include "lua_runtime.h"
 #include "sha256.h"
@@ -834,7 +835,7 @@ void tick()
         hook();
     step_tests(true);
     if (!pc_overlay_active || !pc_overlay_active())
-        frame_events(1.0 / 59.94); /* no overlay (software presenter): frames come from here */
+        frame_events(pc_clock_seconds(1)); /* no overlay (software presenter): frames come from here */
     if (config.watch_vsyncs > 0 && ticks % (unsigned)config.watch_vsyncs == 0)
         poll_files();
     settle();

@@ -1,6 +1,7 @@
 /* Modern menus: the live model host (model_host.h), the game side shared by the Ashley tab
  * (ashley_bridge.c) and the Score screen's Bestiary (bestiary_bridge.c). Battle builds. */
 #include "pc/src/fixed_angle.h"
+#include "pc/src/game_clock.h" /* game time: pc_clock_seconds */
 #include "pc/src/gte_value_core.h"
 #include "../view.h"
 #include "common.h"
@@ -205,7 +206,7 @@ static void turn(pc_ui_model_host* h, int pitch_max)
     unsigned t = pc_vsync_count ? pc_vsync_count() : 0, gap = t - h->vsync;
     int k, n;
     h->vsync = t;
-    dt = (gap < 1 ? 1 : gap > 8 ? 2 : (float)gap) / 59.94f;
+    dt = pc_clock_seconds_f(gap < 1 ? 1 : gap > 8 ? 2 : (float)gap);
     if (pc_window_stick && pc_window_stick(v))
         stick[0] += v[0], stick[1] += v[1];
     /* The window/input recorder already combines the RPC stick. */

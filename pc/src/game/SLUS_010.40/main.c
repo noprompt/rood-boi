@@ -8010,7 +8010,7 @@ extern int vs_main_buttonsReleased;
  * do not sleep. The picture (_showLoadingPicture) comes when the load has gone on for load_screen_delay. */
 extern int pc_load_screen_auto(void);
 extern void pc_load_clock_begin(void); /* boot_sdk.c: the load's start, kept in the host (no wall-clock value on the game's stack) */
-extern void pc_scanlines_new_field(void); /* boot_runtime.c */
+extern void pc_work_ticks_new_field(void); /* boot_runtime.c */
 extern void pc_audio_frame(void);       /* audio_libspu.c */
 extern int pc_audio_device_clocked(void); /* audio_output.c */
 extern int pc_load_clock_due(void);   /* 1 when load_screen_delay has passed since it */
@@ -8169,7 +8169,7 @@ static int _loadSkipsVSync(void)
     if (_loadRoom) {
         pc_audio_frame(); /* the field's sound as the vblank would have played it (field-clocked sound: recordings, no device; a device's thread runs on its own) */
     }
-    pc_scanlines_new_field(); /* the vblank this wait stands for would have begun a new field's scanline budget (boot_runtime.c) */
+    pc_work_ticks_new_field(); /* the vblank this wait stands for would have begun a new field's work budget (boot_runtime.c) */
     return 1;
 }
 #endif

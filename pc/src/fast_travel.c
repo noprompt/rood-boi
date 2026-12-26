@@ -10,6 +10,7 @@
  * pc_fast_travel_room_loaded from its room hook. Nothing here writes teleportationState,
  * menuFlags, savePointStates or magicUsed. */
 #include "common.h"
+#include "game_clock.h" /* game time: pc_clock_fields */
 #include "../../pc/src/game/BATTLE/BATTLE.PRG/146C.h"
 #include "../../pc/src/game/BATTLE/BATTLE.PRG/573B8.h"
 #include "../../pc/src/game/BATTLE/BATTLE.PRG/5BF94.h"
@@ -41,7 +42,7 @@ float pc_fast_travel_prompt_stroke HOST;
  * once per frame, and not at all while an action plays (an enemy's attack:
  * field mode 2). An RPC press waits for the next poll (dropped when none
  * comes within 4 s); the prompt follows the last poll, for
- * qol_fast_travel_prompt_hold vsyncs (8). */
+ * qol_fast_travel_prompt_seconds (0.13 s of game time, in whole fields: 8). */
 #define PRESS_VSYNCS 240
 static int held_before HOST;
 static int rpc_press HOST; /* RPC fast_travel {press}: vs_main_frameCount() + 1 when asked */
@@ -241,8 +242,8 @@ int pc_fast_travel_prompt_is_forced(void) { return prompt_forced; }
 int pc_fast_travel_prompt(void)
 {
     /* (the field still: no menu opened since the poll) */
-    int hold = pc_qol_fast_travel_prompt_hold < 1 ? 1 : pc_qol_fast_travel_prompt_hold > 600 ? 600
-                                                                                              : pc_qol_fast_travel_prompt_hold;
+    int hold = (int)(pc_clock_fields(pc_qol_fast_travel_prompt_seconds) + 0.5);
+    hold = hold < 1 ? 1 : hold > 600 ? 600 : hold;
     int offered = prompt_forced || (pc_qol_fast_travel_prompt && prompt_ok && vs_main_frameCount() - prompt_vsync <= hold);
     return offered && vs_battle_execMode == 1 && vs_battle_menuState.currentMenu == 0x3F;
 }
@@ -291,7 +292,7 @@ void pc_fast_travel_report(pc_ft_report* r, int audit)
     r->prompt_font = pc_fast_travel_prompt_font;
     r->prompt_backdrop = pc_fast_travel_prompt_backdrop;
     r->prompt_stroke = pc_fast_travel_prompt_stroke;
-    r->prompt_hold = pc_qol_fast_travel_prompt_hold;
+    r->prompt_seconds = pc_qol_fast_travel_prompt_seconds;
     r->prompt_anchor = pc_qol_fast_travel_prompt_anchor;
     r->prompt_offset[0] = pc_qol_fast_travel_prompt_offset_x;
     r->prompt_offset[1] = pc_qol_fast_travel_prompt_offset_y;

@@ -23,7 +23,7 @@ Parity (three processes, the same pad or pointer story):
      rows clicked, a drag), then a right click (back to the shell)
   compared after the open, after the switch and after the close: the map
   status, mapPaling, the cursor memories, the settings, the menu state, the
-  HUD flags, vs_battle_sceneBuffer, the field camera (scratch 0x1F800014),
+  HUD flags, vs_battle_sceneBuffer (the place it names), the field camera (scratch 0x1F800014),
   the projection distance and the VRAM rects MENU5 saves and restores (MASKS:
   what may differ, each with its reason); and MENU5's own statics (scene,
   room, yaw, pitch, distance, pan; read by symbol from its overlay's .bss)
@@ -89,6 +89,7 @@ from menu_nav import MAP_COMMAND, top_command  # noqa: E402
 CLOSED = 0x3F
 MAP_MENU = 6 | 0x40
 PTR = 8 if os.environ.get("ROOD_ARCH") == "64" else 4
+HEAP_RESERVE = 0x10000000  # the game heap's reservation (psx_types.h ROOD_HEAP_RESERVE)
 AREAS = list(range(1, 14))  # the fixture's visited areas (13 > the list's 9 rows)
 TARGET_ROW = 4  # the parity story's area: four rows below the current one
 P_ROOM_NEXT, P_ZOOM, P_RESET, P_HIDE, P_LIST_UP, P_LIST_DOWN = 1, 3, 4, 6, 9, 10  # PC_UI_MAP_P_*
@@ -169,6 +170,14 @@ class Session:
     def scene_buffer(self):
         return int.from_bytes(self.game.data("vs_battle_sceneBuffer", PTR), "little")
 
+    def scene_buffer_place(self):
+        """vs_battle_sceneBuffer as the place it names, the same in every process (rood_address_token, psx_types.h): 0 for
+        NULL, 1 + its offset in the game heap, else the address. The heap is where the system put it in a process that
+        resumed a field state (snapshot.c pc_snapshot_boot_mapping), so its raw bytes differ between two such processes."""
+        address = self.scene_buffer()
+        heap = address - int.from_bytes(self.game.data("rood_heap_base", PTR), "little")
+        return heap + 1 if address and 0 <= heap < HEAP_RESERVE else address
+
     def room_flags(self):
         return self.game.data("vs_main_mapStatus", 64)
 
@@ -193,7 +202,7 @@ class Session:
             "settings": g.data("vs_main_settings", 32),
             "menuState": g.data("vs_battle_menuState", 4),
             "hud": g.data("vs_battle_hudHidden", 1) + g.data("vs_battle_hudSlideOffset", 4),
-            "sceneBuffer": g.data("vs_battle_sceneBuffer", PTR),
+            "sceneBuffer": self.scene_buffer_place().to_bytes(8, "little"),
             "camera": g.data("vs_view.viewMatrix", 0x54),  # (the view matrix and the camera)
             "projection": g.data("vs_main_projectionDistance", 4),
             "vram_bg": self.vram_rows(256, 496, 640, 800),

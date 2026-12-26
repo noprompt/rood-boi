@@ -16,7 +16,7 @@ warped (RPC room_goto: the door's own path) through rooms of the same zone and o
     always and auto (a skipped wait runs the field's sound as its vblank would have: the fades and the sound slots' loads play out);
   - the same state: from one checkpoint (RPC snapshot mark / rewind) a room entered under always and under auto reaches the same
     game state (every field of RPC battle_state: the rng, every actor, object and AI field) at the first frame and at 2, 8, 60 and 120
-    vsyncs after it, which proves the loops iterate as often and nothing the game reads depends on the waits (the AI's scanline budget did);
+    vsyncs after it, which proves the loops iterate as often and nothing the game reads depends on the waits (the AI's work budget did);
 Each entry ends in the new room (the game's zone and room), and the run ends alive with no crash logged."""
 import argparse
 import os

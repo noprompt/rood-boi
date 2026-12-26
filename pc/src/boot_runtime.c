@@ -2660,30 +2660,34 @@ void pc_title_selection(int item)
     fprintf(stderr, "[title] selected menu item %d\n", item);
 }
 
-/* How far into the field the game thinks it is. The game reads this as a per-frame budget (the AI's actor
- * loop, the credits' script): a fixed step per read from each vblank, never the host's clock, so how much
- * the game does in a frame does not depend on how fast the machine is that frame. */
+/* The field's work counter: how much of its field the game has used, in work ticks. The game reads it as a per-field budget (the AI's
+ * actor loop stops at vs_battle_aiFrameTickBudget, the credits' decoder at its budget, the content queue's peak) and seeds the AI's
+ * random step with it. Each read costs a fixed step from the field's start, never the host's clock, so how much the game does in a field
+ * depends on what it did, not on how fast the machine is. The values are game logic (the AI's choices and its random steps hang on
+ * them): the step and the field's budget below are the game's own. */
+#define WORK_TICKS_PER_READ 8
+#define FIELD_WORK_TICKS 262 /* a field's whole budget: a read past it gives the budget */
 /* The cutscene player's take (cutscene.cpp) logs what this returned per vsync and, replaying a part of
- * the take, returns the logged values instead: the one host-clock input of game state, made exact. */
-extern int pc_take_scanlines(int value) __attribute__((weak));
-static unsigned scanlines_lines, scanlines_vblank;
+ * the take, returns the logged values instead (a frame that reads more than it did is counted as a divergence). */
+extern int pc_take_work_ticks(int value) __attribute__((weak));
+static unsigned work_ticks, work_ticks_field;
 /* A wait for a vertical blank that a load does not sleep (main.c _loadSkipsVSync): the next read starts a new field's count, as the vblank
  * it stands for would have. Without it the first frame of a room reads the count the load's own reads left in the same field, and an
- * enemy's first AI step differs from the one after the PS1's waits. */
-void pc_scanlines_new_field(void) { scanlines_lines = 0; scanlines_vblank = vsyncs; }
-static int scanlines_now(void)
+ * enemy's first AI step differs from the one after the original's waits. */
+void pc_work_ticks_new_field(void) { work_ticks = 0; work_ticks_field = vsyncs; }
+static int work_ticks_now(void)
 {
-    if (scanlines_vblank != vsyncs) {
-        scanlines_vblank = vsyncs;
-        scanlines_lines = 0;
+    if (work_ticks_field != vsyncs) {
+        work_ticks_field = vsyncs;
+        work_ticks = 0;
     }
-    scanlines_lines += 8;
-    return scanlines_lines < 263 ? (int)scanlines_lines : 262; /* an NTSC field's lines */
+    work_ticks += WORK_TICKS_PER_READ;
+    return work_ticks <= FIELD_WORK_TICKS ? (int)work_ticks : FIELD_WORK_TICKS;
 }
 int vs_core_elapsedFrameCounterTicks(void)
 {
-    int value = scanlines_now();
-    return pc_take_scanlines ? pc_take_scanlines(value) : value;
+    int value = work_ticks_now();
+    return pc_take_work_ticks ? pc_take_work_ticks(value) : value;
 }
 
 /* The game's code pinned for save states (64 bits: pc/tools/snapshot_layout.py). */

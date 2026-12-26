@@ -39,8 +39,7 @@ inline int fst_max(int a, int b)
 	return a - (diff & dsgn);
 }
 
-/* ROOD: the projection registers are mirrored into the game's screen record (pc/src/gte_value.cpp). */
-extern void rood_gte_screen_written(int reg);
+/* ROOD: the projection is the game's screen record (pc/src/gte_value.cpp), not the registers. */
 extern void rood_gte_screen_set(int reg, int value);
 
 void SetGeomOffset(int ofx, int ofy)
@@ -693,12 +692,12 @@ MATRIX* RotMatrixZYX_gte(SVECTOR* r, MATRIX* m)
 
 void SetDQA(int iDQA)
 {
-	CTC2(*(uint*)&iDQA, 27);
+	rood_gte_screen_set(27, iDQA);
 }
 
 void SetDQB(int iDQB)
 {
-	CTC2(*(uint*)&iDQB, 28);
+	rood_gte_screen_set(28, iDQB);
 }
 
 void SetFogNearFar(int a, int b, int h)

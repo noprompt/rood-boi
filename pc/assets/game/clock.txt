@@ -1,0 +1,5 @@
+# The game's clock (pc/src/game_clock.c): how many fields the game runs a second. The game's logic counts fields: a game step
+# is 2 fields (4 in slow motion), so at this rate the game runs 29.97 steps a second, the speed it was made for. Everything the
+# host times in game time (effects, the camera, plugins' timers) counts the same fields at the same rate.
+#   field_rate HZ   fields a second
+field_rate 59.94

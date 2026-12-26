@@ -35,10 +35,11 @@ extern const char* const pc_ft_cost_names[PC_FT_COST_MODES]; /* "free", "flat", 
 /* Settings (project_settings.cpp): qol_fast_travel 0/1 (1), qol_fast_travel_cost
  * PC_FT_COST_* (free), _flat MP (15), _scale (0.5); the prompt: on (1), where
  * (an anchor and offsets in fractions of the picture), how big (1), and
- * qol_fast_travel_prompt_hold: vsyncs it stays after the field's last poll
- * offered travel (8: a field frame is 2 or 3; a slow room's more). */
+ * qol_fast_travel_prompt_seconds: game seconds it stays after the field's last
+ * poll offered travel (0.13, in whole fields: 8; a field frame is 2 or 3; a slow room's more). */
 extern int pc_qol_fast_travel, pc_qol_fast_travel_cost, pc_qol_fast_travel_flat, pc_qol_fast_travel_prompt,
-    pc_qol_fast_travel_prompt_anchor, pc_qol_fast_travel_prompt_hold;
+    pc_qol_fast_travel_prompt_anchor;
+extern float pc_qol_fast_travel_prompt_seconds;
 extern float pc_qol_fast_travel_scale, pc_qol_fast_travel_prompt_offset_x, pc_qol_fast_travel_prompt_offset_y,
     pc_qol_fast_travel_prompt_scale;
 /* The prompt's look (project_settings.cpp: qol_fast_travel_prompt_backdrop,
@@ -110,7 +111,7 @@ typedef struct {
     int prompt_font;                /* ... its verb's font: 1 the HUD labels' (0: missing, the menus' label font) */
     int prompt_backdrop;            /* ... on a plate (qol_fast_travel_prompt_backdrop) */
     float prompt_stroke;            /* ... its outline's width (window pixels; 0: none) */
-    int prompt_hold;                /* qol_fast_travel_prompt_hold */
+    float prompt_seconds;           /* qol_fast_travel_prompt_seconds */
     int prompt_anchor;              /* qol_fast_travel_prompt_anchor, _offset_x / _y, _scale */
     float prompt_offset[2], prompt_scale;
     pc_ft_trip last;

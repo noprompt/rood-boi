@@ -1,8 +1,8 @@
 // The cutscene player (cutscene.h; pc/docs/Cutscene_Player.md).
 //
 // A take: frame 0 is the vsync it started at (start_vsync); frames [first, head) are logged: for each,
-// the pad buttons and camera stick the game read and every value the scanline estimate returned
-// (boot_runtime.c vs_core_elapsedFrameCounterTicks, the one host-clock input of game state). Frames below replay_end are
+// the pad buttons and camera stick the game read and every value the field's work counter returned
+// (boot_runtime.c vs_core_elapsedFrameCounterTicks). Frames below replay_end are
 // replayed: the input hooks give the logged values back instead of the live ones, so a frame played
 // again is the frame played before, byte for byte. Rewind marks (state_rewind.c's take slots) are
 // taken at the vsync boundary every pc_take_interval frames into a ring bounded by count and memory.
@@ -11,6 +11,7 @@
 // Everything here runs on the game thread at the vsync boundary (dev_rpc.c's poll: pc_take_vsync once
 // per vsync, pc_take_idle in the paused loop) or in the input hooks during a frame.
 #include "cutscene_internal.h"
+#include "game_clock.h" /* game time: pc_clock_seconds */
 #include "cutscene_sequencer.h"
 #include "light_prefabs.h"
 #include "photo.h"
@@ -74,7 +75,7 @@ int pc_instant_replay = 0;
 int pc_instant_replay_seconds = 30;
 int pc_instant_replay_interval = 60;
 int pc_cutscene_auto_advance = 1;
-int pc_cutscene_dialogue_hold = 150;
+float pc_cutscene_dialogue_seconds = 2.5f;
 int pc_battle_event_waiting(void) __attribute__((weak));
 unsigned long long pc_event_last_digest(int source) __attribute__((weak)); /* event_scripts.h */
 }
@@ -99,7 +100,7 @@ struct Frame {
     uint32_t buttons;
     float stick[2];
     int stick_valid;
-    size_t scan_start; // index into the take's scanline values (absolute: scan_base + i)
+    size_t scan_start; // index into the take's work-counter values (absolute: scan_base + i)
 };
 struct Mark {
     int frame, slot;
@@ -322,7 +323,7 @@ void take_mark(int f)
      * else a free one. */
     int slot = -1;
     size_t each = take.marks.empty() ? 0 : take.marks.back().bytes;
-    int window = std::max(2, pc_instant_replay_seconds) * 60;
+    int window = (int)(pc_clock_fields(std::max(2, pc_instant_replay_seconds)) + 0.5);
     if (!take.marks.empty()
         && ((take.rolling && take.marks.size() > 1 && take.marks[1].frame <= f - window)
             || (int)take.marks.size() >= marks_max() || marks_bytes() + each > budget_bytes())) {
@@ -398,7 +399,7 @@ void on_frame(int f)
     if (f == take.first || f % interval == 0)
         take_mark(f);
     if (take.rolling && f >= take.head - 1) {
-        int window = std::max(2, pc_instant_replay_seconds) * 60;
+        int window = (int)(pc_clock_fields(std::max(2, pc_instant_replay_seconds)) + 0.5);
         while (take.marks.size() > 1 && take.marks[1].frame <= f - window)
             drop_mark(0);
         /* The log before the oldest mark can never replay again: let it go in chunks. */
@@ -622,7 +623,7 @@ bool write_log(const std::string& path, int from)
     if (!out)
         return false;
     fprintf(out, "# rood-boi cutscene take log (pc/src/cutscene.cpp): F frame buttons stick_valid stick_x stick_y n "
-                 "scanlines...\n");
+                 "work_ticks...\n");
     for (int f = from; f < take.head; f++) {
         const Frame& fr = frame_at(f);
         size_t a = fr.scan_start - take.scan_base, b = scan_end(f) - take.scan_base;
@@ -956,7 +957,7 @@ void note_event()
 
 /* A story scene's dialogue goes on by itself (pc_cutscene_auto_advance; the player's other takes are left to
  * the player's input, as before): when the event has
- * waited pc_cutscene_dialogue_hold vsyncs for the player (a box shown, a button awaited), the button it
+ * waited pc_cutscene_dialogue_seconds (in fields) for the player (a box shown, a button awaited), the button it
  * waits for is pressed on the next live frame. The press is a logged input like any other: replays and
  * seeks give it back exactly. */
 void auto_advance(int f)
@@ -971,7 +972,7 @@ void auto_advance(int f)
         dialogue_wait = 0;
         return;
     }
-    if (++dialogue_wait < std::max(1, pc_cutscene_dialogue_hold))
+    if (++dialogue_wait < std::max(1, (int)(pc_clock_fields(pc_cutscene_dialogue_seconds) + 0.5)))
         return;
     dialogue_wait = 0;
     unsigned press = (unsigned)(mask & 0x20 ? 0x20 : mask & -mask); /* Circle, or the lowest awaited */
@@ -1135,7 +1136,7 @@ extern "C" int pc_take_stick(unsigned vsync, float stick[2], int* valid)
         fr.stick[0] = stick[0], fr.stick[1] = stick[1], fr.stick_valid = *valid;
     return 1;
 }
-extern "C" int pc_take_scanlines(int value)
+extern "C" int pc_take_work_ticks(int value)
 {
     int f = current_frame();
     if (!in_take(f))

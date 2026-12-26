@@ -188,10 +188,10 @@ int pc_ft_json(const pc_ft_report* r, char* out, int size)
     if (size <= 0)
         return -1;
     PUT("{\"settings\":{\"enabled\":%d,\"cost\":\"%s\",\"flat\":%d,\"scale\":%g,\"prompt\":%d,"
-        "\"prompt_anchor\":%d,\"prompt_offset\":[%g,%g],\"prompt_scale\":%g,\"prompt_hold\":%d},",
+        "\"prompt_anchor\":%d,\"prompt_offset\":[%g,%g],\"prompt_scale\":%g,\"prompt_seconds\":%g},",
         c->enabled, c->cost >= 0 && c->cost < PC_FT_COST_MODES ? pc_ft_cost_names[c->cost] : "game", c->flat,
         (double)c->scale, r->prompt_on, r->prompt_anchor, (double)r->prompt_offset[0], (double)r->prompt_offset[1],
-        (double)r->prompt_scale, r->prompt_hold);
+        (double)r->prompt_scale, (double)r->prompt_seconds);
     PUT("\"whose\":\"%s\",\"applies\":%d,\"unlock\":%d,\"menu_bits\":%u,\"prompt\":%s,\"prompt_drawn\":%u,",
         whose_names[pc_ft_whose(c, s)], pc_ft_applies(c, s), pc_ft_unlock(c, s), pc_ft_menu_bits(c, s), r->prompt ? "true" : "false",
         r->prompt_drawn);

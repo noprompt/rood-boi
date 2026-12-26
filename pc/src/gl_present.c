@@ -1233,7 +1233,7 @@ SDL_Window* pc_gl_create_window(const char* title, int width, int height)
     gl_TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     gl_TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     gl_GenVertexArrays(1, &vertex_array);
-    SDL_GL_SetSwapInterval(0); /* the frame loop paces to 59.94 Hz itself */
+    SDL_GL_SetSwapInterval(0); /* the frame loop paces to the field rate itself */
     window = win;
     SDL_GetWindowSizeInPixels(win, &window_w, &window_h);
     pc_view_window(window_w, window_h);

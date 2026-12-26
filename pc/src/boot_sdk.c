@@ -254,24 +254,21 @@ int vs_main_nextRandom15(void)
     return (rng >> 16) & 32767;
 }
 
-/* Original game register defaults, used with the software GTE. */
-extern void CTC2(unsigned int, int);
+/* The game's projection at its start (the projection record, gte_value.cpp): depth averages a third and a quarter of 0x400, distance
+ * 1000, the depth cue the game's own, the origin at 0, 0. */
 void vs_gte_reset_projection(void)
 {
-    CTC2(0x155, 29);
-    CTC2(0x100, 30);
-    CTC2(1000, 26);
-    CTC2((unsigned)-0x1062, 27);
-    CTC2(0x1400000, 28);
-    CTC2(0, 24);
-    CTC2(0, 25);
+    vs_gte_set_depth_scale(0x155, 0x100);
+    vs_gte_set_projection_distance(1000);
+    vs_gte_set_depth_cue(-0x1062, 0x1400000);
+    vs_gte_set_projection_origin(0, 0);
 }
+/* The depth cue full at `near` for the projection distance `projection` (the map menu's). */
 void vs_gte_set_near_depth_cue(int near, int projection)
 {
     if (projection == 0 || projection == -1)
         pc_unimplemented("invalid projection distance for depth cue");
-    CTC2((unsigned)((-320 * near) / projection), 27);
-    CTC2(0x1400000, 28);
+    vs_gte_set_depth_cue((-320 * near) / projection, 0x1400000);
 }
 
 extern void pc_draw_env(int frame, const int local[4], const int offset[2], int tpage);

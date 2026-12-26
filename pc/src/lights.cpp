@@ -11,6 +11,7 @@
 // captured room and runs pc/tools/estimate_lights.py, which writes the old
 // one-line light format read here.
 #include "view.h"
+#include "game_clock.h" /* game time: pc_clock_seconds */
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -303,7 +304,7 @@ double rood_lights::light_time()
     if (fixed_time >= 0)
         return fixed_time;
     if (!pc_light_clock)
-        return ((double)pc_frame_vsync_count() + (double)pc_frame_phase()) / 59.94;
+        return pc_clock_seconds((double)pc_frame_vsync_count() + (double)pc_frame_phase());
     struct timespec now;
     clock_gettime(CLOCK_MONOTONIC, &now);
     double t = now.tv_sec + now.tv_nsec * 1e-9;

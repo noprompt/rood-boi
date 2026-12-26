@@ -87,16 +87,18 @@ unsigned vs_gte_mfc2(vs_gte_ctx* ctx, int reg);
 unsigned vs_gte_cfc2(vs_gte_ctx* ctx, int reg);
 void vs_gte_cop2(vs_gte_ctx* ctx, int op);
 
-/* The projection the game has set so far (SetGeomOffset, SetGeomScreen): the
- * one piece of GTE state left global, until the camera holds it. _current is
+/* The projection the game has set so far (a record: the setters below and
+ * SetGeomOffset, SetGeomScreen): the one piece of GTE state left global, until the camera holds it. _current is
  * the one the view is drawn with (its distance through a host view's lens,
  * camera_stick.h pc_camera_lens_h); _game the game's own, as it set it. */
 vs_gte_screen vs_gte_screen_current(void);
 vs_gte_screen vs_gte_screen_game(void);
-void vs_gte_reset_projection(void);
+void vs_gte_reset_projection(void); /* the game's start: origin 0, distance 1000, its depth cue and depth scales */
 /* Set the camera's projection origin in whole pixels. */
 void vs_gte_set_projection_origin(int x, int y);
 void vs_gte_set_projection_distance(int distance);
+void vs_gte_set_depth_cue(int dqa, int dqb);     /* DQA (16-bit), DQB (8.24) */
+void vs_gte_set_depth_scale(int zsf3, int zsf4); /* the depth averages' scales (AVSZ3, AVSZ4) */
 void vs_gte_set_near_depth_cue(int near, int projection);
 
 #ifdef __cplusplus

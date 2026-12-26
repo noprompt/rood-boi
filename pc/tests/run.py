@@ -1170,7 +1170,7 @@ def suites(args, mode="egl"):
         Suite("cutscene_player_smoke", [PY, str(TESTS / "cutscene_player_smoke.py")]
               + (["--card", str(args.save)] if args.save.exists() else []), 600,
               note="the cutscene player on the opening: a take from New Game, back to an earlier mark and replayed "
-                   "(per-vsync digests, state and pictures identical, host-time scanlines), one frame back, "
+                   "(per-vsync digests, state and pictures identical, the work counter logged), one frame back, "
                    "capture PNGs, a repro written and reopened on the same frame, 1/4 slow motion, the instant "
                    "replay frozen by its key and replayed, the free camera; the credits' tear wipes across the "
                    "whole 16:9 view; with the card a warp scene (9/1)"),

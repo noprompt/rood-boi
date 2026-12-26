@@ -78,7 +78,7 @@ static unsigned camera_keybit(SDL_Keycode key);
 #else
 #define PC_VK_ACTIVE 0
 #endif
-#define FIELD_NS PC_FIELD_NS /* the NTSC field (vsync) the game's clock paces to (game_clock.h) */
+#define FIELD_NS pc_clock_field_ns() /* the field (vsync) the game's clock paces to (game_clock.h; its rate is data) */
 /* Extra presents (pc_present_rate): wait until k/n of the way from this vsync's deadline to the next (no wait in fast mode: the request says
  * whether this vsync is paced). */
 static void wait_fraction(const pc_present_request* r, int k, int n)
@@ -654,7 +654,7 @@ void pc_window_poll_events(void)
     charge_update();
 }
 
-/* The field's pace on the game's clock (game_clock.h), the game thread's only wait: to the field's 59.94 Hz deadline, from which the
+/* The field's pace on the game's clock (game_clock.h), the game thread's only wait: to the field's deadline, from which the
  * field's frame is presented; none in fast mode, while fast-forward is held or a charge is skipped, or while the cutscene player goes to
  * a frame (2 or 4 fields in its slow motion). */
 void pc_window_pace_field(void)
@@ -853,7 +853,7 @@ int pc_window_mode_json(char* out, int size)
  * mode on that display (desktop: the display's own; a mode it lacks: the
  * closest it has). Both apply at the next frame boundary, like window_mode.
  * vsync 0|1: presents wait for the display's refresh (OpenGL swap interval,
- * Vulkan FIFO; off: the frame loop's own 59.94 Hz pacing only, the default).
+ * Vulkan FIFO; off: the frame loop's own field pacing only, the default).
  * remember_window 0|1 with window_rect x y w h: the window opens where and
  * as large as it was last left windowed (the presenters' create calls,
  * pc_window_place; only when a display still contains it). */
@@ -1115,7 +1115,7 @@ void pc_fullscreen_mode_choose(const char* value)
 }
 const char* pc_fullscreen_mode_setting(void) { return mode_want; }
 
-/* settings present_pacing (default 1): 0 classic (the frame loop sleeps to 59.94 Hz deadlines, in-betweens at k/n of a field), 1 display (the
+/* settings present_pacing (default 1): 0 classic (the frame loop sleeps to the fields' deadlines, in-betweens at k/n of a field), 1 display (the
  * display's vblank paces the presents, the in-between's phase is the real time since the field began). The game's own stepping
  * is the same either way (deadlines). Display pacing needs the swap to wait for the refresh, so it turns the presenters' vsync
  * on; in fast mode (tests, no pacing) it does nothing. */
@@ -1130,7 +1130,7 @@ int pc_vsync_get(void) { return vsync_on || pc_vsync_held(); } /* what the prese
 int pc_vsync_wanted(void) { return vsync_on; }                 /* what the player chose (settings.cfg keeps this, not the held state) */
 void pc_vsync_set(int on) { vsync_on = on != 0; }              /* the presenters follow at their next present */
 
-/* Images per vsync (pc_present_rate): 0 "Match display" is the display's refresh over 59.94 Hz; with vsync on
+/* Images per vsync (pc_present_rate): 0 "Match display" is the display's refresh over the field rate; with vsync on
  * never more than the display shows (more would wait a refresh each and slow the game). */
 extern int pc_present_rate __attribute__((weak));
 static float window_refresh_hz(void)
@@ -1140,7 +1140,7 @@ static float window_refresh_hz(void)
 static int display_rate(void)
 {
     float hz = window_refresh_hz();
-    int rate = hz > 0 ? (int)(hz / 59.94f + 0.5f) : 1;
+    int rate = hz > 0 ? (int)(hz / (float)pc_clock_field_rate() + 0.5f) : 1;
     return rate < 1 ? 1 : rate > 8 ? 8 : rate;
 }
 /* The images a game frame's vsync can show at the display's refresh (or the simulated display's: ROOD_PRESENT_SIM_HZ), rounded up: what the modern
@@ -1157,9 +1157,9 @@ int pc_window_display_images(void)
     if (hz <= 0) {
         hz = window_refresh_hz();
         if (hz <= 0)
-            hz = 59.94;
+            hz = pc_clock_field_rate();
     }
-    int n = (int)ceil(hz / 59.94 - 0.05);
+    int n = (int)ceil(hz / pc_clock_field_rate() - 0.05);
     return n < 1 ? 1 : n > 8 ? 8 : n;
 }
 int pc_window_present_rate(void)

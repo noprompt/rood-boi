@@ -24,6 +24,7 @@
  * subjects in the camera's view space; per instance whether it is a
  * character (never faded; a subject's own meshes get its silhouette). */
 #include "occlusion.h"
+#include "game_clock.h" /* game time: pc_clock_seconds */
 #include "gameplay_walls.h" /* gameplay_walls circle: the fade */
 #include "dev_state.h"
 #include "render.h"
@@ -238,11 +239,11 @@ void pc_occlusion_frame(int free_camera)
         scene_serial = pc_scene_serial();
         clear_all(); /* another room: no fades carried over */
     }
-    /* Game time since the last frame (vsyncs at 59.94 Hz). */
+    /* Game time since the last frame (game_clock.h). */
     float dt = 1.0f / 30;
     if (pc_vsync_count) {
         unsigned v = pc_vsync_count();
-        dt = have_vsync ? (float)(v - last_vsync) / 59.94f : 0;
+        dt = have_vsync ? pc_clock_seconds_f((float)(v - last_vsync)) : 0;
         last_vsync = v, have_vsync = 1;
     }
     dt = dt < 0 ? 0 : dt > 0.25f ? 0.25f : dt;

@@ -216,6 +216,12 @@ rood.clock = {}
 ---@return number
 function rood.clock.game() end
 
+---Game seconds a count of game fields lasts (the field rate is data: pc/assets/game/clock.txt). A HUD element's
+---`age` and `life` are in fields.
+---@param fields number
+---@return number
+function rood.clock.seconds(fields) end
+
 ---Real seconds since the first frame.
 ---@return number
 function rood.clock.real() end

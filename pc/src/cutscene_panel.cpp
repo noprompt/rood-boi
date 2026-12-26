@@ -2,6 +2,7 @@
 // scene by chapter, Play, a video player's controls) over the cutscene player's engine (cutscene.cpp), whose
 // expert controls are folded under Advanced (pc/docs/Cutscene_Player.md).
 #include "editor_shell.h" /* the tool windows' dock node */
+#include "game_clock.h" /* game time: pc_clock_seconds */
 #include "cutscene_internal.h"
 #include "cutscene_sequencer.h"
 #include "imgui.h"
@@ -331,9 +332,12 @@ int view_hide = 0;
 std::string chosen_id;
 bool scroll_to_chosen = false; // the list shows the chosen scene next frame
 
+/* The -5 s / +5 s step, in frames (game fields). */
+int five_seconds() { return (int)(pc_clock_fields(5) + 0.5); }
+
 std::string clock_text(int frames)
 {
-    int s = std::max(0, frames) / 60;
+    int s = (int)pc_clock_seconds(std::max(0, frames));
     char b[32];
     snprintf(b, sizeof b, "%d:%02d", s / 60, s % 60);
     return b;
@@ -504,7 +508,7 @@ void scrub(const cutscene::Status& s, int length)
         for (int f = (origin / tick) * tick; f <= origin + span; f += tick) {
             float x = x_at(f);
             char text[64];
-            snprintf(text, sizeof text, "%.2fs", f / 60.0f);
+            snprintf(text, sizeof text, "%.2fs", pc_clock_seconds(f));
             dl->AddText(ImVec2(x + 3, start.y), IM_COL32(210, 215, 225, 255), text);
             snprintf(text, sizeof text, "%df", f);
             dl->AddText(ImVec2(x + 3, start.y + em), IM_COL32(140, 150, 170, 255), text);
@@ -680,9 +684,9 @@ void shortcuts(const cutscene::Status& s)
     if (!s.on || s.busy)
         return;
     if (ImGui::IsKeyPressed(ImGuiKey_RightArrow) || (pressed & PAD_R2))
-        shift ? (void)cutscene::seek(s.frame + 300, &why) : cutscene::step(1);
+        shift ? (void)cutscene::seek(s.frame + five_seconds(), &why) : cutscene::step(1);
     if (ImGui::IsKeyPressed(ImGuiKey_LeftArrow) || (pressed & PAD_L2))
-        (void)cutscene::seek(s.frame - (shift ? 300 : 1), &why);
+        (void)cutscene::seek(s.frame - (shift ? five_seconds() : 1), &why);
     if (ImGui::IsKeyPressed(ImGuiKey_Home, false))
         (void)cutscene::seek(s.first, &why);
     if (pressed & PAD_SQUARE)
@@ -822,7 +826,7 @@ void viewer(cutscene::Status& s)
     else if (s.seek_target >= 0)
         ImGui::TextColored(WARN, "Seeking frame %d (now %d)...", s.seek_target, s.frame);
     else
-        ImGui::TextColored(s.paused ? REPLAY : LIVE, "%s | frame %d | %.2f s", s.paused ? "Paused" : "Playing", s.frame, s.frame / 60.0f);
+        ImGui::TextColored(s.paused ? REPLAY : LIVE, "%s | frame %d | %.2f s", s.paused ? "Paused" : "Playing", s.frame, pc_clock_seconds(s.frame));
     if (!s.message.empty())
         ImGui::TextWrapped("%s", s.message.c_str());
     if (!s.capture_error.empty())
@@ -848,7 +852,7 @@ void viewer(cutscene::Status& s)
     tip("Restart the scene (Home)");
     ImGui::SameLine();
     if (ImGui::Button("-5s"))
-        go(s.frame - 300);
+        go(s.frame - five_seconds());
     tip("Five seconds back (Shift+Left)");
     ImGui::SameLine();
     if (ImGui::Button("<1"))
@@ -864,7 +868,7 @@ void viewer(cutscene::Status& s)
     tip("One frame forward (Right, R2)");
     ImGui::SameLine();
     if (ImGui::Button("+5s"))
-        go(s.frame + 300);
+        go(s.frame + five_seconds());
     tip("Five seconds on (Shift+Right)");
     ImGui::SameLine();
     if (ImGui::Button("|>>"))
@@ -896,12 +900,10 @@ void viewer(cutscene::Status& s)
     tip("Dialogue goes on by itself after the hold time, as a viewer would press the button (a logged input: "
         "replays stay exact). Off: press it yourself.");
     if (adv) {
-        float hold = pc_cutscene_dialogue_hold / 60.0f;
         ImGui::SetNextItemWidth(em * 8);
-        if (ImGui::SliderFloat("Hold", &hold, 0.5f, 10.0f, "%.1f s"))
-            pc_cutscene_dialogue_hold = (int)(hold * 60 + 0.5f);
-        tip("How long a dialogue box stays (from when it opens). Saved with File > Save settings "
-            "(cutscene_dialogue_hold).");
+        ImGui::SliderFloat("Hold", &pc_cutscene_dialogue_seconds, 0.5f, 10.0f, "%.1f s");
+        tip("How long a dialogue box stays (from when it opens), in game seconds. Saved with File > Save settings "
+            "(cutscene_dialogue_seconds).");
     }
 
     bool cam = free_camera_on();

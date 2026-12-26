@@ -318,19 +318,20 @@ int main(void)
         }
     }
     {
-        /* The projection the game set (through CTC2, as SetGeomOffset and SetGeomScreen do) is read back as set. */
+        /* The projection the game set (the record's setters, as SetGeomOffset and SetGeomScreen do) is read back as set;
+         * the scratch registers 24-30 are not the projection. */
         vs_gte_screen s = { 160 << 16, 112 << 16, 800, -98, 340, 341, 256 };
         vs_gte_screen got;
         pc_view_mode = 0;
-        CTC2(s.ofx, 24);
-        CTC2(s.ofy, 25);
-        CTC2(s.h, 26);
-        CTC2(s.dqa, 27);
-        CTC2(s.dqb, 28);
-        CTC2(s.zsf3, 29);
-        CTC2(s.zsf4, 30);
+        vs_gte_set_projection_origin(160, 112);
+        vs_gte_set_projection_distance(800);
+        vs_gte_set_depth_cue(-98, 340);
+        vs_gte_set_depth_scale(341, 256);
         got = vs_gte_screen_current();
         CHECK(!memcmp(&s, &got, sizeof s), "vs_gte_screen_current");
+        CTC2(0, 24), CTC2(0, 25), CTC2(1, 26), CTC2(0, 27), CTC2(0, 28), CTC2(0, 29), CTC2(0, 30);
+        got = vs_gte_screen_current();
+        CHECK(!memcmp(&s, &got, sizeof s), "CTC2 24-30 leave the projection record");
     }
     if (failures) {
         dprintf(2, "%d failures\n", failures);

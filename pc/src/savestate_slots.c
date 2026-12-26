@@ -16,6 +16,7 @@
  * (pc_savestate_notice): savestate_notice.cpp makes it the HUD element
  * "notice" (pc/src/hud), which rood.hud draws. */
 #include "platform.h"
+#include "game_clock.h" /* game time: pc_clock_seconds */
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
@@ -29,7 +30,7 @@ extern int pc_snapshot_check(const char* path, char* why, int size);
 int pc_save_states;
 
 #define SLOTS 10
-#define NOTICE_VSYNCS 150 /* about 2.5 s */
+#define NOTICE_SECONDS 2.5
 enum { ACTION_SAVE = 1, ACTION_LOAD = 2, ACTION_PREV = 4, ACTION_NEXT = 8 }; /* PC_BIND_STATE_* order */
 static int slot = 1;
 static enum { NONE, SAVE, LOAD } request;
@@ -138,15 +139,17 @@ void pc_savestate_poll(void)
     say("Slot %d not loaded", slot);
 }
 
-/* savestate_notice.cpp: the notice shown now (1), its text, slot, age and life in vsyncs. */
+/* savestate_notice.cpp: the notice shown now (1), its text, slot, age and life in fields. */
 int pc_savestate_notice(char* text, int size, int* notice_slot_out, int* age, int* life)
 {
-    double elapsed = (now_seconds() - notice_time) * 59.94; /* in vsyncs */
-    if (!notice[0] || elapsed < 0 || elapsed >= NOTICE_VSYNCS)
+    /* A HUD element's age and life are in fields (game_clock.h); the notice's are its real seconds counted so. */
+    double elapsed = pc_clock_fields(now_seconds() - notice_time);
+    int lifetime = (int)(pc_clock_fields(NOTICE_SECONDS) + 0.5);
+    if (!notice[0] || elapsed < 0 || elapsed >= lifetime)
         return 0;
     snprintf(text, (size_t)size, "%s", notice);
     *notice_slot_out = notice_slot;
     *age = (int)elapsed;
-    *life = NOTICE_VSYNCS;
+    *life = lifetime;
     return 1;
 }

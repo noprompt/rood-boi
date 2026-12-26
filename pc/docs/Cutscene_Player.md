@@ -62,7 +62,7 @@ than scene selection or transport.
   already played replays exactly, dragging past it plays on to there),
   previous / next scene, restart, -5 s / +5 s, a frame back / forward,
   play / pause, speed 1 / 1/2 / 1/4, *Auto-advance dialogue* and its
-  *Hold* (`cutscene_auto_advance`, `cutscene_dialogue_hold`; story scenes
+  *Hold* (`cutscene_auto_advance`, `cutscene_dialogue_seconds` in game seconds, 2.5; an old `cutscene_dialogue_hold`, in vsyncs, is converted; story scenes
   only: a box, or an end card, waits that long, then the button it waits
   for is pressed, as a logged input so replays stay exact), *Free camera*,
   *Hide HUD*, *Hide dialogue*,
@@ -177,8 +177,8 @@ played. While it runs:
   2048 MB). A full ring reuses the buffers of the mark it drops. The start
   mark and the newest stay; the others are thinned evenly;
 - every input the game reads is **logged** per frame: the pad buttons, the
-  camera stick and every value of the elapsed-scanline read (the AI reads it
-  as a time budget; since 2026-11-08 it is a fixed step per read, not the host's clock).
+  camera stick and every value of the field's work counter (the AI reads it
+  as its budget for the field; since 2026-11-08 it is a fixed step per read, not the host's clock).
 
 Going to frame t rewinds to an earlier mark and advances the game unpaced.
 The seek leaves time for a genuine game draw to supply the retained scene,
@@ -353,7 +353,7 @@ and the next camera session uses the scene captured at the destination.
   frame to frame (a flash or the Map's afterimage, which blend the frame
   before from the render target) is rebuilt from then on and can stay a
   level off in some pixels (pc/docs/plans/2026-12-22-no-saved-picture.md).
-- Inputs outside the pad, the camera stick and the elapsed-scanline read are
+- Inputs outside the pad, the camera stick and the field's work counter are
   not logged: Lua plugins that change game state, the modern menus (host
   UI), RPC memory writes. A replayed read the log does not hold counts as a
   divergence (shown in the window; 0 in every test).

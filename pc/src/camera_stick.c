@@ -57,6 +57,7 @@
  * the menus never see the stick (a digital pad: 0x41). Closing the menu
  * leaves the yaw and zoom where the stick put them, as the field does. */
 #include "camera_stick.h"
+#include "game_clock.h" /* game time: pc_clock_seconds_f */
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -487,7 +488,7 @@ static void tick(pc_spherical_camera* camera, int locked, int menu)
     s.last_tick = t;
     s.locked = locked;
     s.ticks++;
-    float dt = (gap < 1 ? 1 : gap > 8 ? 2 : gap) / 59.94f;
+    float dt = pc_clock_seconds_f((float)(gap < 1 ? 1 : gap > 8 ? 2 : gap));
     read_stick(s.stick);
     float x = pc_camera_stick_shape(s.stick[0], pc_camera_stick_deadzone, pc_camera_stick_curve);
     float y = pc_camera_stick_shape(s.stick[1], pc_camera_stick_deadzone, pc_camera_stick_curve);
@@ -526,7 +527,7 @@ static void tick(pc_spherical_camera* camera, int locked, int menu)
             s.reset = 1;
     }
     if (pc_camera_stick_idle_reset > 0 && s.offset && !x && !y
-        && (t - s.last_input) / 59.94f >= pc_camera_stick_idle_reset)
+        && pc_clock_seconds_f((float)(t - s.last_input)) >= pc_camera_stick_idle_reset)
         s.reset = 1;
     if (s.reset && !menu) { /* (in a menu no L1/R1 animation runs: the reset waits for the field) */
         s.reset = 0;
@@ -701,7 +702,7 @@ void pc_camera_stick_first_person(int* yaw, int* pitch)
     }
     s.fp_ticked = 1;
     s.fp_vsync = t;
-    float dt = (gap < 1 ? 1 : gap) / 59.94f;
+    float dt = pc_clock_seconds_f((float)(gap < 1 ? 1 : gap));
     float v[2];
     read_stick(v);
     /* The follow camera's dead zone, curve and speed; not its inversions
@@ -778,7 +779,7 @@ void pc_camera_stick_place(void* spherical_values, const int* look_at)
     unsigned gap = s.placed ? t - s.last_place : 0;
     s.placed = 1;
     s.last_place = t;
-    float dt = (gap > 4 ? 4 : gap) / 59.94f;
+    float dt = pc_clock_seconds_f((float)(gap > 4 ? 4 : gap));
     float target = zoom_holds(t) ? s.zoom : 1;
     float k = dt / 0.1f;
     s.zoom_applied += (target - s.zoom_applied) * (k > 1 ? 1 : k);
@@ -872,7 +873,7 @@ static void action_step(int action, unsigned t)
     unsigned gap = s.act_seen ? t - s.act_vsync : 1;
     s.act_seen = 1;
     s.act_vsync = t;
-    float dt = (gap < 1 ? 1 : gap > 8 ? 2 : gap) / 59.94f;
+    float dt = pc_clock_seconds_f((float)(gap < 1 ? 1 : gap > 8 ? 2 : gap));
     if (action)
         s.act_last = t;
     if (action && pc_camera_stick) {
@@ -1108,7 +1109,7 @@ static void eye_step(unsigned t)
     unsigned gap = s.ey_seen ? t - s.ey_vsync : 1;
     s.ey_seen = 1;
     s.ey_vsync = t;
-    float dt = (gap < 1 ? 1 : gap > 8 ? 2 : gap) / 59.94f;
+    float dt = pc_clock_seconds_f((float)(gap < 1 ? 1 : gap > 8 ? 2 : gap));
     s.ey_why = eye_suspended();
     float target = s.ey_why || !s.ey_head_valid ? 0 : 1;
     float time = target > s.ey_w ? eye.ease_in : eye.ease_out;
@@ -1278,7 +1279,7 @@ int pc_camera_stick_view(int action, int* position, int* look_at)
         unsigned gap = s.act_seen ? t - s.act_vsync : 1;
         action_step(action, t);
         if (action)
-            hold_to_room(position, look_at, yaw, zoom, (gap < 1 ? 1 : gap > 8 ? 2 : gap) / 59.94f);
+            hold_to_room(position, look_at, yaw, zoom, pc_clock_seconds_f((float)(gap < 1 ? 1 : gap > 8 ? 2 : gap)));
     }
     s.act_drawn = 0;
     /* Back at the game's view, the arm (pulled in before a surface) still lets out to its length. */
@@ -1306,7 +1307,7 @@ int pc_camera_stick_view(int action, int* position, int* look_at)
         if (s.act_arm <= 0 || limit < s.act_arm)
             s.act_arm = limit;
         else if (s.act_arm_vsync != t)
-            s.act_arm = fminf(limit, s.act_arm + 1500 / (float)length * (float)(t - s.act_arm_vsync > 4 ? 4 : t - s.act_arm_vsync) / 59.94f);
+            s.act_arm = fminf(limit, s.act_arm + 1500 / (float)length * (float)(t - s.act_arm_vsync > 4 ? 4 : t - s.act_arm_vsync) / (float)pc_clock_field_rate());
         s.act_arm_vsync = t;
         placed = length * s.act_arm;
     } else {

@@ -497,7 +497,7 @@ does not count as using magic until the game teaches it. Nothing new reaches the
 | `qol_fast_travel_prompt_anchor` | 2 | where in the game picture the prompt goes: 0-8, top left to bottom right (2 top right) |
 | `qol_fast_travel_prompt_offset_x`, `qol_fast_travel_prompt_offset_y` | -0.025, 0.035 | moved from the anchor, fractions of the picture (+ right, down) |
 | `qol_fast_travel_prompt_scale` | 1 | the prompt's size (x `qol_fast_travel_prompt_size`) |
-| `qol_fast_travel_prompt_hold` | 8 | vsyncs the prompt stays after the field last offered travel (a field frame is 2 or 3; more in a heavy room) |
+| `qol_fast_travel_prompt_seconds` | 0.13 | game seconds the prompt stays after the field last offered travel, in whole fields (8); an old `qol_fast_travel_prompt_hold` in vsyncs is converted (a field frame is 2 or 3 vsyncs; more in a heavy room) |
 
 System > Gameplay and System > Bindings in the modern menus, editor Graphics
 > Gameplay, RPC `fast_travel {set, press, audit}`.

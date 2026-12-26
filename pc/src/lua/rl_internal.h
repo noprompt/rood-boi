@@ -376,7 +376,7 @@ void drop_events(const std::string& plugin); /* its handlers and timers */
 bool has_handler(const std::string& plugin, const std::string& event);
 size_t handler_count(const std::string& plugin);
 size_t timer_count(const std::string& plugin);
-double game_clock(); /* seconds of game time (ticks / 59.94) */
+double game_clock(); /* seconds of game time (ticks at the field rate: game_clock.h) */
 double real_clock(); /* seconds since the first call */
 
 /* ---- lua_registry.cpp ---- */

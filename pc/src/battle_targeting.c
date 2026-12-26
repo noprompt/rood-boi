@@ -18,6 +18,7 @@
  * press the field stops reading (a menu, a cutscene) is dropped. The settings (on, hold) are the plugin's, not game
  * state. */
 #include "common.h"
+#include "game_clock.h" /* game time: pc_clock_seconds */
 #include "../../pc/src/game/BATTLE/BATTLE.PRG/146C.h"
 #include "../../pc/src/game/BATTLE/BATTLE.PRG/3A1A0.h"
 #include "../../pc/src/game/BATTLE/BATTLE.PRG/target_block.h"
@@ -205,7 +206,7 @@ int pc_battle_attack_button(int ready)
     }
     if (now.waiting) {
         if (vs_main_buttonsState & CIRCLE) {
-            if (_buttonHeldFrameCount[5] >= mode_hold * 60.0) {
+            if (_buttonHeldFrameCount[5] >= pc_clock_fields(mode_hold)) { /* (the count is in fields) */
                 now.waiting = 0;
                 seen.holds++;
                 return PC_ATTACK_SCREEN;

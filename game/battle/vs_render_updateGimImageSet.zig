@@ -9,6 +9,21 @@ fn setSize(gim: *v.gim_t, width: c_int, height: c_int) void {
     gim.tileDimensions = @bitCast([2]u8{ psx.conv(u8, width), psx.conv(u8, height) });
 }
 
+/// The first `n` entries of the data at `from` into a record's image table. A table needs at most its 254 entries (a picture of
+/// up to 250 tiles); a longer one is logged and only the table's own entries are kept (the original wrote on past the table, into
+/// the next fields and records as its build laid them out).
+fn copyImageTable(gim: *v.gim_t, data: anytype, from: c_int, n: c_int) void {
+    const length: c_int = gim.imageTable.len;
+    const kept = if (n > length) blk: {
+        _ = c.pc_table_index_ok("gim_t imageTable", n - 1, length, "GIM picture tiles", @intCast(n), 0);
+        break :blk length;
+    } else n;
+    var i: c_int = 0;
+    while (i < kept) : (i +%= 1) {
+        gim.imageTable[@intCast(i)] = psx.at(data, i +% from).*;
+    }
+}
+
 /// orig: vs_render_updateGimImageSet (pc/src/game/BATTLE/BATTLE.PRG/5BF94.c)
 /// Runs one step of the GIM loader state machine on the loader at vs_render_gimLayers.
 pub fn vs_render_updateGimImageSet() callconv(.c) void {
@@ -35,21 +50,14 @@ pub fn vs_render_updateGimImageSet() callconv(.c) void {
             j = count >> 8;
             count = width *% j +% 4;
             setSize(gim, width, j);
-            // The C copies up to count entries, past the end of imageTable.
-            i = 0;
-            while (i < count) : (i +%= 1) {
-                psx.at(&gim.imageTable, i).* = psx.at(data, i).*;
-            }
+            copyImageTable(gim, data, 0, count);
 
             if (psx.at(data, 3).* != 0) {
                 width = @as(c_int, psx.at(data, count).*);
                 tiles = width >> 8;
                 setSize(second, width, tiles);
                 width = (width & 0xFF) *% tiles +% 4;
-                i = 0;
-                while (i < width) : (i +%= 1) {
-                    psx.at(&second.imageTable, i).* = psx.at(data, i +% count).*;
-                }
+                copyImageTable(second, data, count, width);
                 count +%= width;
 
                 if (psx.at(data, 3).* == 2) {
@@ -57,10 +65,7 @@ pub fn vs_render_updateGimImageSet() callconv(.c) void {
                     tiles = width >> 8;
                     setSize(third, width, tiles);
                     width = (width & 0xFF) *% tiles +% 4;
-                    i = 0;
-                    while (i < width) : (i +%= 1) {
-                        psx.at(&third.imageTable, i).* = psx.at(data, i +% count).*;
-                    }
+                    copyImageTable(third, data, count, width);
                     count +%= width;
                 }
             }

@@ -22,7 +22,8 @@ The registers are reached through `gte_cur` (`gtereg.h`): a value call (`pc/src/
 private set for its duration, and otherwise (NULL) the operations use the thread's scratch set `gte_scratch`: there is
 no shared register state. `gte_cur`, `gte_scratch` and the per-operation scratch are per thread on ELF.
 
-The projection registers (OFX, OFY, H, DQA, DQB, ZSF3, ZSF4) are mirrored into the game's screen record
-(`pc/src/gte_value.cpp`) where they are written: `CTC2`/`CTC2_S` (`INLINE_C.C`) and `SetGeomOffset`/`SetGeomScreen`
-(`LIBGTE.C`) call `rood_gte_screen_written`. The value functions and `vs_gte_screen_current` read the record, never the
-registers. A new writer of those registers must call it too.
+The projection (OFX, OFY, H, DQA, DQB, ZSF3, ZSF4) is the game's screen record (`pc/src/gte_value.cpp`), never the
+registers: `SetGeomOffset`, `SetGeomScreen`, `SetDQA` and `SetDQB` (`LIBGTE.C`) set it through `rood_gte_screen_set`,
+and the game sets it with `vs_gte_reset_projection` and the `vs_gte_set_*` setters. The value functions and
+`vs_gte_screen_current` read the record and load it into their private set. `CTC2` writes only the register set it
+runs on (a private one, or the thread's scratch set).

@@ -24,6 +24,7 @@
  *   tracers get up to 32 glows (strongest, with hysteresis), in id order. */
 #define _GNU_SOURCE
 #include "glow_overrides.h"
+#include "game_clock.h" /* game time: pc_clock_seconds */
 #include "emissive.h" /* emissive texels that are lights (their room triangles glow) */
 #include "room_effects.h"
 #include "scene_capture.h"
@@ -670,7 +671,7 @@ static int have_clock;
 static double game_seconds(void)
 {
     if (pc_vsync_count)
-        return pc_vsync_count() / 59.94;
+        return pc_clock_seconds(pc_vsync_count());
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return ts.tv_sec + ts.tv_nsec * 1e-9;

@@ -8,6 +8,7 @@
 extern "C" double pc_window_ui_present_delta(void) __attribute__((weak));
 extern "C" double pc_window_ui_field_delta(void) __attribute__((weak));
 #include <SDL3/SDL.h>
+#include "game_clock.h" /* game time: pc_clock_seconds */
 #include <stdint.h>
 #include <stdlib.h>
 #include <stdio.h>
@@ -2013,10 +2014,10 @@ static void gameplay_panel()
     ImGui::SliderFloat("Prompt size", &pc_qol_fast_travel_prompt_scale, 0.5f, 2.0f);
     if (ImGui::IsItemHovered())
         ImGui::SetTooltip("Settings qol_fast_travel_prompt_scale: x qol_fast_travel_prompt_size.");
-    ImGui::SliderInt("Prompt hold (vsyncs)", &pc_qol_fast_travel_prompt_hold, 1, 60);
+    ImGui::SliderFloat("Prompt hold (s)", &pc_qol_fast_travel_prompt_seconds, 0.02f, 1.0f, "%.2f s");
     if (ImGui::IsItemHovered())
-        ImGui::SetTooltip("Settings qol_fast_travel_prompt_hold: how long the prompt stays after the field last offered\n"
-                          "travel (a field frame is 2 or 3 vsyncs; more in a heavy room).");
+        ImGui::SetTooltip("Settings qol_fast_travel_prompt_seconds: how long the prompt stays after the field last offered\n"
+                          "travel, in game seconds (a field frame is 2 or 3 fields; more in a heavy room).");
     // the prompt's look (settings; drawn like the HUD's words: ui_text_labels_font)
     bool backdrop = pc_qol_fast_travel_prompt_backdrop != 0;
     if (ImGui::Checkbox("Prompt backdrop", &backdrop))
@@ -3283,7 +3284,7 @@ extern "C" void pc_overlay_build(void)
     int n = modern_phases;
     pc_vk_overlay_phases_begin(n > 1 && pc_ui_draw_phasable() ? pc_ui_draw_own_list() : nullptr, n);
     if (n > 1 && pc_ui_draw_phasable()) {
-        double field = pc_window_ui_field_delta ? pc_window_ui_field_delta() : 1.0 / 59.94;
+        double field = pc_window_ui_field_delta ? pc_window_ui_field_delta() : pc_clock_seconds(1);
         float step = (float)(field / n);
         for (int k = 1; k < n; k++) {
             if (!pc_ui_draw_phase(step))

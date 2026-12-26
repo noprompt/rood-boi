@@ -3,6 +3,12 @@ const psx = @import("common").psx;
 const v = @import("views_146C");
 const c = @import("c_146C");
 
+/// A table's entry for the hit's affinity (sourceAffinity: the hit's affinity less 1). A hit without one (affinity 0, so
+/// sourceAffinity 0xFF) has no entry: 0. (The original read past the table's end, into whatever the build laid after it.)
+fn affinityTerm(table: anytype, affinity: u8) c_int {
+    return if (affinity < table.len) @as(c_int, table[affinity]) else 0;
+}
+
 /// orig: _damageFromTrapPanel (pc/src/game/BATTLE/BATTLE.PRG/146C.c)
 /// A tenth of the target's max HP times the hit's stat factor, plus 10 per trap level (+1), less its defense
 /// (strength, limb armor and, with the weapon drawn, shield, each by type, affinity and wear, over risk / 2 + 100);
@@ -12,7 +18,8 @@ pub fn damageFromTrapPanel(action: ?*v.vs_action_t, _: ?*v._hitEntity_t, hit: ?*
     var sp10: v._hitIntermediate = undefined;
     const actor = psx.get(v.g.vs_battle_actors()[hit.?.target.targetActor].?.stats).?;
     const limb: c_int = hit.?.target.targetLimb;
-    // targetLimb, the hit's type and the source affinity (affinity - 1: 255 for 0) are not bounded by the C.
+    // targetLimb and the hit's type are not bounded by the C; the source affinity (affinity - 1: 255 for none) has no
+    // entry in the affinity tables (affinityTerm).
     const params = psx.at(&action.?.hitParams, nHit);
     sp10.value = psx.conv(i16, @divTrunc(@as(c_int, actor.maxHP), 10));
     sp10.value = psx.conv(i16, @as(c_int, sp10.value) *% psx.getBits(params, "statFactor"));
@@ -30,9 +37,9 @@ pub fn damageFromTrapPanel(action: ?*v.vs_action_t, _: ?*v._hitEntity_t, hit: ?*
         sp10.armorStatFactor = psx.conv(i16, @as(c_int, psx.at(&psx.at(&actor.limbs, limb).armor.types, sp10.@"type").*) +% 100);
     }
     if (sp10.sourceAffinity != 0) {
-        sp10.statFactor = psx.conv(i16, @as(c_int, sp10.statFactor) +% psx.at(&psx.at(&actor.limbs, limb).affinities, sp10.sourceAffinity).*);
+        sp10.statFactor = psx.conv(i16, @as(c_int, sp10.statFactor) +% affinityTerm(&psx.at(&actor.limbs, limb).affinities, sp10.sourceAffinity));
         sp10.armorStatFactor = psx.conv(i16, @as(c_int, sp10.armorStatFactor) +%
-            psx.at(&psx.at(&actor.limbs, limb).armor.classAffinityCurrent.affinity[0], sp10.sourceAffinity).*);
+            affinityTerm(&psx.at(&actor.limbs, limb).armor.classAffinityCurrent.affinity[0], sp10.sourceAffinity));
     }
     if (psx.at(&actor.limbs, limb).armor.maxDp != 0) {
         const armor = &psx.at(&actor.limbs, limb).armor;
@@ -49,7 +56,7 @@ pub fn damageFromTrapPanel(action: ?*v.vs_action_t, _: ?*v._hitEntity_t, hit: ?*
         }
         if (sp10.sourceAffinity != 0) {
             sp10.shieldStatFactor = psx.conv(i16, @as(c_int, sp10.shieldStatFactor) +%
-                psx.at(&actor.shield.classAffinityCurrent.affinity[0], sp10.sourceAffinity).*);
+                affinityTerm(&actor.shield.classAffinityCurrent.affinity[0], sp10.sourceAffinity));
         }
         if (actor.shield.maxDp != 0) {
             var dpMod = @divTrunc((@as(c_int, actor.shield.maxDp) - actor.shield.currentDp) *% 100, @as(c_int, actor.shield.maxDp));
@@ -68,7 +75,7 @@ pub fn damageFromTrapPanel(action: ?*v.vs_action_t, _: ?*v._hitEntity_t, hit: ?*
     }
     sp10.mediatingStat = psx.conv(i16, @as(c_int, sp10.mediatingStat) +% actor.accessory.currentStr);
     sp10.statFactor = psx.conv(i16, @as(c_int, sp10.statFactor) +%
-        (@as(c_int, psx.at(&actor.accessory.types, sp10.@"type").*) +% psx.at(&actor.accessory.affinities, sp10.sourceAffinity).*));
+        (@as(c_int, psx.at(&actor.accessory.types, sp10.@"type").*) +% affinityTerm(&actor.accessory.affinities, sp10.sourceAffinity)));
     var defense: c_int = (@as(c_int, sp10.mediatingStat) -% 20) *% sp10.statFactor;
     defense +%= @as(c_int, sp10.shieldStat) *% sp10.shieldStatFactor;
     defense +%= @as(c_int, sp10.armorStat) *% sp10.armorStatFactor;

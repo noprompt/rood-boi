@@ -246,7 +246,7 @@ def case_status(t, check, args):
     s = t.ft()
     st = s["state"]
     check(s["settings"] == {"enabled": 1, "cost": "free", "flat": 15, "scale": 0.5, "prompt": 1, "prompt_anchor": 2,
-                            "prompt_offset": [-0.025, 0.035], "prompt_scale": 1, "prompt_hold": 8},
+                            "prompt_offset": [-0.025, 0.035], "prompt_scale": 1, "prompt_seconds": 0.13},
           f"status: defaults {s['settings']}")
     check(s["whose"] == "port" and s["unlock"] == 1 and st["game"] == 0,
           f"status: the port's unlock ({s['whose']}, unkB5 {st['game']})")

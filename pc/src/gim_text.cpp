@@ -15,6 +15,7 @@
 // against the line's box), gim_text_gradient (0 the fill's average colour, 1 as it is), gim_text_caps (a small capital's height against a capital's, about 0.8;
 // 0 no small capitals), gim_text_fill; the font, weight and spacing are the pictures style of ui_text (ui_text_pictures_*).
 #include "draw_items.h"
+#include "game_clock.h" /* game time: pc_clock_seconds */
 #include "hud/ui_damage.h"
 #include "ui_text.h"
 #include <algorithm>
@@ -292,7 +293,7 @@ void parse(Pack& p, const std::string& path)
 // The pack of a file, re-read when it changes (polled once a second).
 const Pack* pack_of(const char* stem)
 {
-    double now = (double)pc_vsync_count() / 60.0;
+    double now = pc_clock_seconds(pc_vsync_count());
     auto it = packs.find(stem);
     if (it != packs.end() && now - it->second.checked < 1.0 && now >= it->second.checked)
         return &it->second;

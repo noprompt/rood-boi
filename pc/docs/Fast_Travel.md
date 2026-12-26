@@ -174,12 +174,13 @@ right, 6 bottom left, 7 bottom, 8 bottom right (the plate's same corner or
 edge sits on that point); `qol_fast_travel_prompt_offset_x` / `_y` (-0.025,
 0.035): moved from there by fractions of the picture's width and height, +
 right and down; `qol_fast_travel_prompt_scale` (1: x
-`qol_fast_travel_prompt_size`); `qol_fast_travel_prompt_hold` (8): vsyncs it
-stays after the field's last poll offered travel. The dev overlay's
+`qol_fast_travel_prompt_size`); `qol_fast_travel_prompt_seconds` (0.13): game
+seconds (in whole fields, 8) it stays after the field's last poll offered travel
+(an old `qol_fast_travel_prompt_hold`, in vsyncs, is converted to seconds). The dev overlay's
 Graphics > Gameplay has them (Prompt anchor, offset x / y, size, hold,
 backdrop, text size, outline, stretch, colours, icon size, gap, tracking),
 and RPC `fast_travel {set: {prompt_anchor, prompt_offset_x,
-prompt_offset_y, prompt_scale, prompt_hold, prompt_backdrop, prompt_size,
+prompt_offset_y, prompt_scale, prompt_seconds, prompt_backdrop, prompt_size,
 prompt_stroke}}`; the report has the prompt as last drawn (`prompt_box`,
 window pixels), the `picture` it was placed in, `prompt_font` (`labels`: the
 HUD labels', `default`: the menus' label font when that file is missing),
@@ -240,7 +241,7 @@ destination + 1, the room record the destination. No sidecar file.
 | `qol_fast_travel_prompt_anchor` | 2 | where in the game picture the prompt goes: 0-8, top left to bottom right (2 top right) |
 | `qol_fast_travel_prompt_offset_x`, `_y` | -0.025, 0.035 | moved from the anchor, fractions of the picture (+ right, down) |
 | `qol_fast_travel_prompt_scale` | 1 | the prompt's size (x `qol_fast_travel_prompt_size`) |
-| `qol_fast_travel_prompt_hold` | 8 | vsyncs the prompt stays after the field last offered travel |
+| `qol_fast_travel_prompt_seconds` | 0.13 | game seconds the prompt stays after the field last offered travel (whole fields) |
 | `bind_key_travel`, `bind_pad_travel` | none, `back` | the Travel button |
 
 The modern menus' System > Gameplay (Fast travel, Travel cost, Flat cost /

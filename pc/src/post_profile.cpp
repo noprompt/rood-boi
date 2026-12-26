@@ -9,6 +9,7 @@
 // GPU parameter block and the editor's widgets. A field is added in one
 // place, and every layer, file format and the editor know it.
 #include "post.h"
+#include "game_clock.h" /* game time: pc_clock_seconds */
 #include "present_header.h"
 #include "render_thread.h"
 #include <mutex>
@@ -1440,7 +1441,7 @@ extern "C" void pc_post_frame_get(pc_post_frame* out)
     rood_lights::track_room(); /* the room's `post` items */
     unsigned vsync = pc_vsync_count ? pc_vsync_count() : 0;
     static unsigned last_vsync;
-    float dt = started ? (float)(vsync - last_vsync) / 59.94f : 0.0f;
+    float dt = started ? pc_clock_seconds_f((float)(vsync - last_vsync)) : 0.0f;
     /* The photo mode's pause (photo.cpp): no vsync passes, the focus and the exposure follow real time. */
     static double last_real;
     double real = rl_now_seconds();
@@ -1493,7 +1494,7 @@ extern "C" void pc_post_frame_get(pc_post_frame* out)
     started = true;
     float tone_mix = 1;
     if (blending) {
-        float s = blend_time > 0 ? (float)(vsync - blend_start) / 59.94f / blend_time : 1.0f;
+        float s = blend_time > 0 ? pc_clock_seconds_f((float)(vsync - blend_start)) / blend_time : 1.0f;
         if (s >= 1) {
             shown = target;
             blending = false;

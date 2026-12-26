@@ -47,8 +47,9 @@ pub fn vs_battle_playSpellCastAnimation(slot: c_int, target: ?*v.SVECTOR, phase:
         }
     }
 
-    // phase is 0 or 1 in the game; other values read past the end of sp10, as the C does.
-    var anim: c_int = @as(c_int, psx.at(&sp10, phase).*);
+    // phase is 0 (start_cast) or 1 (the action's start); any other value counts as 1 (the original read past sp10's end).
+    const pose: usize = if (phase == 0) 0 else 1;
+    var anim: c_int = @as(c_int, sp10[pose]);
     if (psx.getBits(&actor.instance, "weaponDrawn") != 0) {
         anim +%= 100;
     }
@@ -56,7 +57,7 @@ pub fn vs_battle_playSpellCastAnimation(slot: c_int, target: ?*v.SVECTOR, phase:
     _ = c.vs_actors_findActorAnimationHeader(@ptrCast(actor), anim, &sp20);
 
     if (sp20 == null) {
-        anim = @as(c_int, psx.at(&sp18, phase).*);
+        anim = @as(c_int, sp18[pose]);
         if (psx.getBits(&actor.instance, "weaponDrawn") != 0) {
             anim +%= 100;
         }
