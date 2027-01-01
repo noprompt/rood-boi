@@ -23,6 +23,64 @@ menu string tables under `assets/` come from the upstream rood-reverse
 decompilation.) *Vagrant
 Story*, PlayStation and all other trademarks belong to their respective owners.
 
+## What's different for players
+
+It is the original game, running natively, with improvements you can switch on
+or off. The first time you start it, a setup screen asks how you want to play:
+
+- **Original**: as it looked and played on the PlayStation.
+- **Enhanced**: a sharper picture, new lighting, improved lettering, a camera
+  you turn freely, and fast travel between places you have found.
+- **Custom**: choose each option yourself.
+
+You can change any of it later in the game's own Options.
+
+![The setup screen, with Enhanced selected](docs/images/setup.jpg)
+
+### A sharper picture and new lighting
+
+| Original | Enhanced |
+|---|---|
+| ![Ashley close up, Original](docs/images/detail-original.jpg) | ![Ashley close up, Enhanced](docs/images/detail-enhanced.jpg) |
+
+The 3D is drawn at your screen's resolution with smooth edges, and textures no
+longer bend as the camera moves. They keep their original hard pixels. With a
+ray tracing graphics card, torches and candles cast real light and soft
+shadows; other cards get a simpler version.
+
+| Original | Enhanced |
+|---|---|
+| ![A torch-lit hall, Original](docs/images/lighting-original.jpg) | ![A torch-lit hall, Enhanced with ray tracing](docs/images/lighting-enhanced.jpg) |
+
+### Clear lettering
+
+| Original | Enhanced |
+|---|---|
+| ![The Battle Abilities menu, Original](docs/images/menu-original.jpg) | ![The Battle Abilities menu, Enhanced](docs/images/menu-enhanced.jpg) |
+
+Smooth letters in place of the pixel ones, and the buttons you actually play with.
+
+### Camera and movement
+
+The right stick turns and zooms the camera freely, and the left stick moves
+Ashley in any direction, at a walk or a run.
+
+### Saving and getting around
+
+- **Fast travel** between the Circles of Magic you have found.
+- Saves are ordinary files with a picture of the room, not a memory card.
+- **Autosave**, and **saving in any room without enemies**: both are off until
+  you switch them on under Options > Plugins (Save and rest).
+
+### Extras
+
+- **Photo mode** (F12): pause, fly the camera, add effects, and save a picture.
+- **Optional plugins** (Options > Plugins), off by default: a first-person
+  camera, sending items to storage without walking there, and planning several
+  workshop combines at once.
+
+![Photo mode, paused, with its camera controls](docs/images/photo-mode.jpg)
+
 ## Contents
 
 1. [Features](#features)

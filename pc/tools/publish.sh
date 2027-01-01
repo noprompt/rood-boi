@@ -77,10 +77,26 @@ else
     # material maps (pc/docs/Materials.md), which must pass their own check.
     maps='^pc/assets/materials/([^/]+/(@[^/]+/)?[^/]+|stacks/[^/]+/[^/]+)\.png$'
     allow="^pc/third_party/fonts/[^/]+/[^/]+\.(ttf|otf)$|$maps"
-    bins=$(git diff --no-renames --numstat --diff-filter=AM public main | awk '$1=="-"{print $3}' | grep -vE "$allow" || true)
+    # The README's pictures, approved one by one: exactly these files with
+    # exactly this content (git blob ids). A changed or new one is refused.
+    pictures='54853d59ef742973dbd39de0fa6fc1261beb1ca5 docs/images/detail-enhanced.jpg
+42ca9734a94c3f9fe9b727a195c35a0f70365946 docs/images/detail-original.jpg
+35a8c7318f6cb296c0cc9a6550b1fc7527826d7c docs/images/lighting-enhanced.jpg
+b515fe14247dc854f662ae2aa82f4040c955bab2 docs/images/lighting-original.jpg
+0fa75caeb3068db9d760fbaac7693be85d837beb docs/images/menu-enhanced.jpg
+ba3fccac590d34fa7475f73cd7d7f3fde3130b07 docs/images/menu-original.jpg
+9c94c821ed6c7e2c10c57635c15c6acc49b43c54 docs/images/photo-mode.jpg
+07fb8785cdd749fa2b94e9220c9b21a58aeb0c35 docs/images/setup.jpg'
+    approved() { # drops from the list on stdin what is an approved picture as main has it
+        while IFS= read -r f; do
+            [ -n "$f" ] || continue
+            printf '%s\n' "$pictures" | grep -qxF "$(git rev-parse "main:$f") $f" || printf '%s\n' "$f"
+        done
+    }
+    bins=$(git diff --no-renames --numstat --diff-filter=AM public main | awk '$1=="-"{print $3}' | grep -vE "$allow" | approved || true)
     media=$(git diff --no-renames --name-only --diff-filter=AM public main |
         grep -iE '\.(png|jpe?g|webp|gif|bmp|ppm|tim|bin|iso|cue|chd|mcd|wav|xa|str|mpd|znd|shp|wep|seq|vab|vag|obj)$' |
-        grep -vE "$maps" || true)
+        grep -vE "$maps" | approved || true)
     if [ -n "$bins$media" ]; then
         echo "!! binary or media files:" >&2; printf '%s\n' $bins $media >&2; fail=1
     fi

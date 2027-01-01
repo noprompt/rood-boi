@@ -210,6 +210,8 @@ def main():
         game.call("ui_menu", pointer={"x": 595, "y": 154, "click": True})
         screen.wait(lambda s: s["choice"] == "enhanced", 20)
         check(True, "a click on Enhanced chooses it")
+    else:
+        screen("look", choice="enhanced")
     check(screen.values() == before, "looking at Original and Enhanced changes nothing")
     kept = settings.read_bytes()
     names = {}  # what Custom's pages read while they show a set that is not written yet
@@ -272,6 +274,13 @@ def main():
     screen("display", fullscreen=False, width=1280, height=720)
     state = screen.wait(lambda s: (s["window"]["width"], s["window"]["height"]) == (1280, 720), 20)
     check(True, "the window takes the size asked for")
+    for _ in range(4):  # (no click put the focus on the choices: walk up to them)
+        if state["focus"].startswith("look."):
+            break
+        was = state["focus"]
+        game.call("input", buttons=["up"], vsyncs=3)
+        state = screen.wait(lambda s: s["focus"] != was, 20)
+        time.sleep(0.05)
     seen = [state["focus"]]
     for button in ["down"] * 3 + ["up"] * 3:
         game.call("input", buttons=[button], vsyncs=3)
