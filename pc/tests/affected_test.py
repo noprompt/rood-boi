@@ -163,6 +163,7 @@ class SelectTest(unittest.TestCase):
         "file_cue_smoke": "pc_file_cue_hold",
         "sound_view_smoke": "pc_sound_seen, where a sound in the world is heard from",
         "audio_golden_smoke": "pc_sound_seen, where a sound in the world is heard from",
+        "sound_bank_smoke": "pc_sound_seen: the reverb's echo of what was heard is in its digest of the sound memory",
         "save_picture_smoke": "MENU7's save path waits in pc_file_cue_hold",
     }
 

@@ -811,7 +811,7 @@ def main():
         def patch():
             """A script's patch into Ashley's texture (see the module's notes): an event skipped in 9/1."""
             case = "patch"
-            game.call("room_goto", zone=9, room=1, enemies=False, scripts=True)
+            game.call("room_goto", hold=True, zone=9, room=1, enemies=False, scripts=True)
             game.run(800)  # (its entry event's dialogue under way)
             name = "model.0.texture"
             e = {x["name"]: x for x in game.call("images", allocations=True)["live"]}.get(name)

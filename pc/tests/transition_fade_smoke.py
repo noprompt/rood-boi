@@ -66,7 +66,7 @@ def redrawn(game, path):
 
 def transition(game, out, name, zone, room, save):
     """Warp and sample every other vsync until the fade is over: [(fade, mean, lit-unlit, ui share)]."""
-    reply = game.call("room_goto", zone=zone, room=room)
+    reply = game.call("room_goto", hold=True, zone=zone, room=room)  # (held: sampled from the request on)
     if not reply.get("ok"):
         print(f"skip {name}: room_goto refused ({reply})")
         return None

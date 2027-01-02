@@ -24,12 +24,14 @@ from test_saves import default_save  # noqa: E402
 # the bank log, every bank's bytes and the rest of RAM identical, only the reverb
 # work area different. The first was the save room reached by the list of saves
 # (cfaec6a8c: fight and ending), the last immediate disc loads (e683b804c, D2:
-# opening and fight).
+# opening and fight). Re-recorded 2027-01-02, checked the same way: 2a663378f
+# places a sound by the view drawn, so the same sounds echo at other left and
+# right volumes (opening, fight and ending).
 CHECKS = (
     ("title", "title", 960, "187b6105367e0bcf", "8f538b5813c67273"),
-    ("opening", "opening", 3300, "9d1d484f5d26ce31", "e64b966865fa14a7"),
-    ("fight", "save_room", 1873, "50156daf2fd94a6c", "23919e6df91fe21f"),
-    ("ending", "save_room", 1793, "b0451e63bf965f0d", "371b1606ee00745a"),
+    ("opening", "opening", 3300, "0daba28433e79c6b", "e64b966865fa14a7"),
+    ("fight", "save_room", 1873, "0905a3436f2a687b", "23919e6df91fe21f"),
+    ("ending", "save_room", 1793, "5bdc9ff892c3733e", "371b1606ee00745a"),
 )
 
 # The title banks persist on all four paths.

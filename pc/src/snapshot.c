@@ -2119,6 +2119,9 @@ static int region_ids(const range* r, int count, uint32_t* ids)
  * its own after a load and its picture settled at half.
  * VIEW: the view drawn during an action or by the right stick, and the game's own under it (camera_stick.c pc_camera_stick_file_save): the game
  * reads its own from there, and the framing goes on where it was. Every value is checked before the state is taken.
+ * LOG: the text the run that saved has written (read_log), shown again on a resume for who reads the log; nothing of the game is read from it. Two
+ * equal runs differ in it, and may: it says how many milliseconds things took and names the process's own socket and folders. So states are
+ * compared by their other chunks (the digest, RPC snapshot hash, reads the game's memory and never a file).
  * No chunk holds the renderer's picture: what a primitive drew is the game's next frames' to draw again (gpu_hw.c pc_hw_resync). */
 enum { CHUNK_END, CHUNK_MEMORY, CHUNK_SPU, CHUNK_LOG, CHUNK_FOG, CHUNK_TEXMEM, CHUNK_TEXT, CHUNK_CAMERA, CHUNK_VIEW };
 typedef struct {

@@ -377,7 +377,7 @@ suites = ["bone_place_smoke", "damage_numbers_smoke"]
 [[rule]]
 paths = ["pc/src/actor_prepare.c", "pc/src/game/SLUS_010.40/main.c", "pc/src/camera_stick.*", "game/battle/vs_audio_play*.zig",
          "game/battle/vs_actors_runAnimationEvents.zig", "pc/tests/sound_view_smoke.py"]
-suites = ["sound_view_smoke", "audio_golden_smoke"]
+suites = ["sound_view_smoke", "audio_golden_smoke", "sound_bank_smoke"] # (the last: its digest holds the reverb's echo of what was heard)
 
 [[rule]]
 paths = ["pc/src/audio*", "pc/src/sound_bank.*", "pc/src/sound_stream.*", "pc/src/game/SLUS_010.40/25AC.c",

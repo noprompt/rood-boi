@@ -174,7 +174,7 @@ def recorded(card, out, mode, hops):
         game.call("settings", apply=f"load_screen {mode}")
         for room in hops:
             done = ended()
-            game.call("room_goto", zone=room[0], room=room[1], scripts=False, enemies=True)
+            game.call("room_goto", hold=True, zone=room[0], room=room[1], scripts=False, enemies=True)  # (held: two recordings are compared)
             for _ in range(600):
                 game.run(1)
                 if ended() > done:

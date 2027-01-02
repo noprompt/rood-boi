@@ -1062,7 +1062,7 @@ def vertex_morph(out, card, hz, interp):
     r = Run(out, card, hz, interp, window="640x480", tag="vertex_morph" + ("" if interp else "_c"))
     try:
         g = r.g
-        g.call("room_goto", zone=49, room=1, enemies=True, scripts=True)
+        g.call("room_goto", hold=True, zone=49, room=1, enemies=True, scripts=True)  # (held: the burst starts at a vsync)
         g.run(2105 - g.status()["vsync"])
         frames = burst(g, "morph", 188 if interp else 80, lambda: g.run(82), r.dir)
         if interp:

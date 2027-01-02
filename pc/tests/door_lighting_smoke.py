@@ -67,7 +67,7 @@ def door(g, out, here, there):
     own = lighting(g)
     check(own[0] == here, f"{name}: in the old room (baked light {own[1]})")
     means, early, black = [mean(g, out)], [], False
-    g.call("room_goto", zone=there[0], room=there[1])
+    g.call("room_goto", hold=True, zone=there[0], room=there[1])  # (held: every vsync from the request on is looked at)
     for vsync in range(300):
         g.run(1)
         fade = g.call("post")["fade"]

@@ -108,8 +108,8 @@ def play(binary, card, out):
                     key, _, value = item.partition("=")
                     values[key] = float(value) if value.replace(".", "", 1).lstrip("-").isdigit() else value
                 g.call("graphics", **values)
-            if room and room[0] == "goto":  # (the door: no hold, the fade is the picture)
-                g.call("room_goto", zone=room[1], room=room[2])
+            if room and room[0] == "goto":  # (the door: the fade is the picture, so many vsyncs after the request)
+                g.call("room_goto", hold=True, zone=room[1], room=room[2])
             elif room and room[0] == "set":  # (a transition held at an amount: the game draws it every frame while its step is 0)
                 for symbol, value in (("vs_battle_screenTransitionEffect", room[1]), ("vs_battle_screenTransitionAlpha", room[2])):
                     g.store(symbol, int(value))

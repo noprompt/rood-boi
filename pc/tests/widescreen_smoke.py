@@ -275,7 +275,7 @@ class Session:
         room = self.capture("room")
         r["hud"] = room[HUD]
         # ---- a door: the game's fade out and in ----
-        game.call("room_goto", zone=9, room=16)
+        game.call("room_goto", hold=True, zone=9, room=16)  # (held: the captures below are every 3 vsyncs from the request)
         r["door"] = [room] + [None] * 40
         for i in range(1, 41):
             game.run(3)
