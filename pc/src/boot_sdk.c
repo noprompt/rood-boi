@@ -176,6 +176,7 @@ extern void pc_hwc_image_set(unsigned, int, int, int) __attribute__((weak));
 extern void pc_hwc_image_write(unsigned, int, int, int, int, const unsigned short*) __attribute__((weak));
 extern void pc_hwc_image_drop(unsigned) __attribute__((weak));
 extern void pc_hwc_image_from_space(unsigned, int, int, int, int, int, int) __attribute__((weak));
+extern void pc_hwc_image_copy(unsigned, unsigned, int, int, int, int, int, int, int) __attribute__((weak));
 extern int pc_hwc_image_read(unsigned, int, int, int, int, unsigned short*) __attribute__((weak));
 extern void pc_hwc_palette_released(int, int, int) __attribute__((weak));
 /* A placed palette image gone (freed, or its retirement run out): its words are given up, a record in the order of the draws, wherever it
@@ -1001,18 +1002,22 @@ int pc_image_parked_move(pc_image image, const short* rect, int x, int y)
 /* ---- the actors' twins (pc/docs/plans/2026-12-29-actors-by-image-handle.md S2) ----
  * A model's or weapon's placed image has a twin: a host copy of its true texels in the renderer's store (id PC_IMAGE_HOSTS + twin + 1), which
  * the actors' lists read (actor_native.c, by the slot their mesh's texels lie in). The true texels are its place in the space, or its kept
- * texels while it is parked under a claim (the space there holds the claimer's). The twin is copied again from them when they change, in the
- * records' order (after the write and before the draws that follow it): a write into the space that reaches its place (hw_cmd.c
- * pc_image_twins_space_written: an upload is "placed", a copy or a fill "moved"), a move into its kept texels (pc_image_parked_move: "moved"),
- * and every twin after a save state, a rewind or an engine reload (pc_image_twins_stale: "restored", at its next draw). S4 makes the moves
- * write the twin and these copies go. Host memory, never saved: a restore brings back the table and every twin is made current from it.
+ * texels while it is parked under a claim (the space there holds the claimer's). The twin is written as they change, in the records' order
+ * (after the write and before the draws that follow it): a texture move (the actors' texture maps' frames, overlays and scrolls, a
+ * script's patch: model_images.zig) is made into the twin from its source, as the game's copy item makes it in the space (pc_image_move:
+ * "moved"), or into its kept texels and the twin while it is parked (pc_image_parked_move: "moved"); an upload into the space that reaches
+ * its place (its loader's words, by handle: hw_cmd.c pc_image_twins_space_written) is copied from there ("placed"); and every twin after a
+ * save state, a rewind or an engine reload (pc_image_twins_stale: "restored", at its next draw). A copy or a fill of the space that reaches
+ * an image's own texels and is no move is followed from the space and counted ("followed", and a stray: none in play; a column twin's rows
+ * around its image follow every write, "followed" too). Host memory, never saved: a restore brings back the table and every twin is made
+ * current from it.
  * A column twin is a model image's column of its whole page (256 rows, the image's width): for a mesh whose texels run past the image's
  * head or foot, as the original drew it. Its image's rows are the image's true texels; the rows above and below are the space's there,
  * followed as the space is written: another model's image, or whatever was left (main's picture, whatever lies there). Zone 63's shade
  * (model 192, OBJ/C0.SHP, the disc's only such model by its rows against its texture's) has coloured polygons at rows 96-191 of its
  * page, past the foot of its 128 rows: the next slot's, empty when it first draws and model 195's once that loads. S6, which takes the
  * space away, must give those rows a source of their own. */
-enum { PC_TWIN_PLACED, PC_TWIN_MOVED, PC_TWIN_RESTORED, PC_TWIN_REASONS };
+enum { PC_TWIN_PLACED, PC_TWIN_MOVED, PC_TWIN_RESTORED, PC_TWIN_FOLLOWED, PC_TWIN_REASONS };
 enum { PC_TWIN_NO_IMAGE = 1, PC_TWIN_NO_UNPLACED, PC_TWIN_NO_FREE, PC_TWIN_NO_ROOM }; /* (why a lookup gave no twin) */
 static struct {
     short live;                /* its image's slot in pc_image_live, -1 a free twin */
@@ -1026,6 +1031,7 @@ static unsigned long long pc_image_twin_copies[PC_TWIN_REASONS] PC_TWIN_HOST, pc
 static unsigned long long pc_image_twin_refused PC_TWIN_HOST; /* twins asked for with the pool full */
 static unsigned long long pc_image_twin_unowned PC_TWIN_HOST; /* actor texels no model's or weapon's image holds (a gimmick's too) */
 static unsigned long long pc_image_twin_faults PC_TWIN_HOST; /* actor meshes drawn from the space for want of a twin (pc_image_twin_fault) */
+static unsigned long long pc_image_twin_strays PC_TWIN_HOST; /* copies and fills of the space into an image's own texels that were no move */
 static int pc_image_twin_why PC_TWIN_HOST;                   /* why the last lookup gave no twin (pc_image_twin_failed): PC_TWIN_NO_* */
 static int pc_image_twins_force PC_TWIN_HOST;                /* a test's forced lookup failure (pc_image_twins_forced) */
 static unsigned short pc_image_twin_words[PC_IMAGE_KEPT_W * 256] __attribute__((section(".data.rood_host")));
@@ -1173,10 +1179,84 @@ void pc_image_twin_fault(const char* what, const char* name)
     pc_image_fail(what, name);
 }
 void pc_image_twins_forced(int force) { pc_image_twins_force = force >= 0 && force <= 2 ? force : 0; }
+/* ---- texture moves into the twins (pc/docs/plans/2026-12-29-actors-by-image-handle.md S4) ----
+ * A move into a placed model's image (model_images.zig move: the game's copy item, pc_frame_move, still makes it in the space) is kept
+ * here by the item until the walk draws that item (draw_items.c: pc_image_move_begin before its copy, pc_image_move_end after), then made
+ * into every twin of the image from its source: the image itself (a scroll, a frame within its own texture: a copy within the twin), else
+ * the space (the ETM's frames, the battle sheet's patch; S6 gives the ETM words of its own). The copy item's own write into the image's
+ * texels is not followed from the space (a column twin's rows around the image still are). A move whose item is not drawn is dropped
+ * with the frame, as its copy is; one whose image is gone by then makes nothing. */
+enum { PC_IMAGE_MOVES = 64 };
+static struct {
+    int item;                  /* the copy item (the frame's item index) + 1, 0 none */
+    short live;                /* its image's slot in pc_image_live ... */
+    unsigned short generation; /* ... and generation */
+    short own;                 /* the source lies in the image: (sx, sy) in it; else in the space */
+    short sx, sy, x, y, w, h;  /* the source, and the box in the image it goes to (clipped to the image) */
+    short copy[6];             /* the item's copy in the space: source x, y, to x, y, w, h */
+    int mask;                  /* the mask bits it was made with (hw_cmd.h pc_hwc_image_copy) */
+} pc_image_moves[PC_IMAGE_MOVES] __attribute__((section(".data.rood_host")));
+static int pc_image_moves_next __attribute__((section(".data.rood_host")));
+static int pc_image_moving __attribute__((section(".data.rood_host"))) = -1; /* the move whose item the walk is drawing */
+int pc_image_move(pc_image image, const short* rect, int x, int y, const void* packet)
+{
+    int slot = (image & 0xFFFF) - 1 - PC_IMAGE_HOMES;
+    if ((image & 0xFFFF) <= PC_IMAGE_HOMES || slot >= PC_IMAGE_LIVE || !pc_image_live[slot].live || pc_image_live[slot].parked
+        || pc_image_live[slot].unplaced || pc_image_live[slot].generation != (unsigned short)((unsigned)image >> 16) || !packet)
+        return 0;
+    int ix = pc_image_live[slot].x, iy = pc_image_live[slot].y, iw = pc_image_live[slot].w, ih = pc_image_live[slot].h, w = rect[2], h = rect[3];
+    int x0 = x > ix ? x : ix, y0 = y > iy ? y : iy, x1 = x + w < ix + iw ? x + w : ix + iw, y1 = y + h < iy + ih ? y + h : iy + ih;
+    if (w <= 0 || h <= 0 || x0 >= x1 || y0 >= y1)
+        return 0; /* (nothing of the image: the space's copy alone) */
+    int k = pc_image_moves_next++ % PC_IMAGE_MOVES;
+    int own = rect[0] >= ix && rect[1] >= iy && rect[0] + w <= ix + iw && rect[1] + h <= iy + ih;
+    pc_image_moves[k].item = (int)(((const unsigned*)packet)[2] & 0xffffff) + 1; /* (the marker pc_frame_move made there: its item) */
+    pc_image_moves[k].live = (short)slot, pc_image_moves[k].generation = pc_image_live[slot].generation, pc_image_moves[k].own = (short)own;
+    pc_image_moves[k].sx = (short)(rect[0] + x0 - x - (own ? ix : 0)), pc_image_moves[k].sy = (short)(rect[1] + y0 - y - (own ? iy : 0));
+    pc_image_moves[k].x = (short)(x0 - ix), pc_image_moves[k].y = (short)(y0 - iy);
+    pc_image_moves[k].w = (short)(x1 - x0), pc_image_moves[k].h = (short)(y1 - y0);
+    const short copy[6] = { rect[0], rect[1], (short)x, (short)y, (short)w, (short)h };
+    memcpy(pc_image_moves[k].copy, copy, sizeof copy);
+    return 1;
+}
+int pc_image_move_begin(int item, int sx, int sy, int dx, int dy, int w, int h)
+{
+    const short copy[6] = { (short)sx, (short)sy, (short)dx, (short)dy, (short)w, (short)h };
+    pc_image_moving = -1;
+    for (int k = 0; k < PC_IMAGE_MOVES; ++k)
+        if (pc_image_moves[k].item == item + 1 && !memcmp(pc_image_moves[k].copy, copy, sizeof copy)) {
+            pc_image_moving = k;
+            return 1;
+        }
+    return 0;
+}
+void pc_image_move_end(void)
+{
+    int k = pc_image_moving, slot = k >= 0 ? pc_image_moves[k].live : -1;
+    pc_image_moving = -1;
+    if (k < 0)
+        return;
+    pc_image_moves[k].item = 0;
+    if (!pc_image_live[slot].live || pc_image_live[slot].generation != pc_image_moves[k].generation || pc_image_live[slot].parked)
+        return;
+    int w = pc_image_moves[k].w, h = pc_image_moves[k].h;
+    for (int t = 0; pc_image_twins_ready && t < PC_IMAGE_TWINS; ++t) {
+        if (pc_image_twin[t].live != slot || pc_image_twin[t].generation != pc_image_moves[k].generation || pc_image_twin[t].stale)
+            continue;
+        int tw, th, top = pc_image_twin_extent(t, &tw, &th);
+        if (pc_hwc_image_copy) /* (within the twin, or from the space) */
+            pc_hwc_image_copy(pc_image_twin_id(t), pc_image_moves[k].own ? pc_image_twin_id(t) : 0, pc_image_moves[k].sx,
+                (pc_image_moves[k].own ? top : 0) + pc_image_moves[k].sy, pc_image_moves[k].x, top + pc_image_moves[k].y, w, h, pc_image_moves[k].mask);
+        ++pc_image_twin_copies[PC_TWIN_MOVED], pc_image_twin_bytes[PC_TWIN_MOVED] += (unsigned long long)w * (unsigned long long)h * 2;
+    }
+}
 void pc_image_twins_space_written(int x0, int y0, int x1, int y1, int moved)
 {
     if (!pc_image_twins_ready)
         return;
+    const int moving = pc_image_moving >= 0 ? pc_image_moves[pc_image_moving].live : -1; /* (the image a move's copy writes: its twins by the move) */
+    if (pc_image_moving >= 0)
+        pc_image_moves[pc_image_moving].mask = moved >> 1; /* (hw_cmd.c texture_wrote: a copy's mask bits) */
     for (int t = 0; t < PC_IMAGE_TWINS; ++t) {
         int slot = pc_image_twin[t].live;
         if (slot < 0 || !pc_image_live[slot].live || pc_image_live[slot].generation != pc_image_twin[t].generation || pc_image_twin[t].stale)
@@ -1186,14 +1266,20 @@ void pc_image_twins_space_written(int x0, int y0, int x1, int y1, int moved)
             c = x1 < ix + pc_image_live[slot].w - 1 ? x1 : ix + pc_image_live[slot].w - 1, d = y1 < iy + th - 1 ? y1 : iy + th - 1;
         if (a > c || b > d)
             continue;
-        if (!pc_image_live[slot].parked)
-            pc_image_twin_copy(t, a - ix, b - iy, c - a + 1, d - b + 1, moved ? PC_TWIN_MOVED : PC_TWIN_PLACED);
-        else { /* (a parked image's true texels are its kept ones: the space there is the claimer's; a column's other rows follow it) */
+        /* (a parked image's true texels are its kept ones, the space there the claimer's; a moved one's, the move's: pc_image_move_end.
+         * A column's other rows follow the space) */
+        const int own = !pc_image_live[slot].parked && slot != moving;
+        const int reason = !moved ? PC_TWIN_PLACED : PC_TWIN_FOLLOWED;
+        if (own) {
+            pc_image_twin_copy(t, a - ix, b - iy, c - a + 1, d - b + 1, reason);
+            if (moved && b < iy + top + ih && d >= iy + top)
+                ++pc_image_twin_strays; /* (its own texels written by no move) */
+        } else {
             if (b < iy + top)
-                pc_image_twin_copy(t, a - ix, b - iy, c - a + 1, (d < iy + top - 1 ? d : iy + top - 1) - b + 1, moved ? PC_TWIN_MOVED : PC_TWIN_PLACED);
+                pc_image_twin_copy(t, a - ix, b - iy, c - a + 1, (d < iy + top - 1 ? d : iy + top - 1) - b + 1, reason);
             if (d >= iy + top + ih) {
                 int from = b > iy + top + ih ? b : iy + top + ih;
-                pc_image_twin_copy(t, a - ix, from - iy, c - a + 1, d - from + 1, moved ? PC_TWIN_MOVED : PC_TWIN_PLACED);
+                pc_image_twin_copy(t, a - ix, from - iy, c - a + 1, d - from + 1, reason);
             }
         }
     }
@@ -1209,6 +1295,18 @@ static void pc_image_twin_parked_moved(int slot, int x, int y, int w, int h)
             pc_image_twin_copy(t, a, top + b, c - a, d - b, PC_TWIN_MOVED);
         }
 }
+int pc_image_twin_read(pc_image image, int x, int y, int w, int h, unsigned short* out)
+{
+    int slot = (image & 0xFFFF) - 1 - PC_IMAGE_HOMES, found = -1, tw, th;
+    if ((image & 0xFFFF) <= PC_IMAGE_HOMES || slot >= PC_IMAGE_LIVE || !pc_image_live[slot].live
+        || pc_image_live[slot].generation != (unsigned short)((unsigned)image >> 16) || !pc_hwc_image_read)
+        return 0;
+    for (int t = 0; pc_image_twins_ready && t < PC_IMAGE_TWINS; ++t) /* (its own twin first, else its column's) */
+        if (pc_image_twin[t].live == slot && pc_image_twin[t].generation == pc_image_live[slot].generation && !pc_image_twin[t].stale
+            && (found < 0 || !pc_image_twin[t].column))
+            found = t;
+    return found >= 0 && pc_hwc_image_read(pc_image_twin_id(found), x, pc_image_twin_extent(found, &tw, &th) + y, w, h, out);
+}
 void pc_image_twins_stale(void)
 {
     if (!pc_image_twins_ready)
@@ -1216,8 +1314,8 @@ void pc_image_twins_stale(void)
     for (int t = 0; t < PC_IMAGE_TWINS; ++t)
         pc_image_twin[t].stale = pc_image_twin[t].live >= 0;
 }
-int pc_image_twins_stats(unsigned long long copies[3], unsigned long long bytes[3], unsigned long long* refused, unsigned long long* unowned,
-    unsigned long long* faults)
+int pc_image_twins_stats(unsigned long long copies[4], unsigned long long bytes[4], unsigned long long* refused, unsigned long long* unowned,
+    unsigned long long* faults, unsigned long long* strays)
 {
     int live = 0;
     for (int t = 0; pc_image_twins_ready && t < PC_IMAGE_TWINS; ++t)
@@ -1225,7 +1323,7 @@ int pc_image_twins_stats(unsigned long long copies[3], unsigned long long bytes[
             && pc_image_live[pc_image_twin[t].live].generation == pc_image_twin[t].generation;
     for (int r = 0; r < PC_TWIN_REASONS; ++r)
         copies[r] = pc_image_twin_copies[r], bytes[r] = pc_image_twin_bytes[r];
-    *refused = pc_image_twin_refused, *unowned = pc_image_twin_unowned, *faults = pc_image_twin_faults;
+    *refused = pc_image_twin_refused, *unowned = pc_image_twin_unowned, *faults = pc_image_twin_faults, *strays = pc_image_twin_strays;
     return live;
 }
 /* ---- the unplaced textures (pc/docs/plans/2026-12-29-actors-by-image-handle.md "Unplaced textures") ----

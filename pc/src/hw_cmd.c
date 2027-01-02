@@ -77,7 +77,7 @@ extern void pc_hw_upload(int, int, int, int, const uint16_t*, pc_upload_role, ui
 extern void pc_hw_palette_set(int, int, int, const uint16_t*, pc_upload_role, uint64_t);
 extern void pc_hw_palette_released(int, int, int);
 extern void pc_hw_copy(int, int, int, int, int, int, int, int, uint64_t);
-extern void pc_hw_image(unsigned, int, int, int, int, int, int, int, int, const uint16_t*);
+extern void pc_hw_image(unsigned, int, int, int, int, int, int, int, int, int, const uint16_t*);
 extern void pc_hw_sample_texture(unsigned, unsigned, pc_tex_window, int, int, int, int, const int*);
 extern void pc_stream_apply(int op, unsigned tag, const int* v, int n); /* boot_runtime.c: the digest's side of a record */
 extern void pc_stream_apply_words(const uint32_t* p, unsigned n);
@@ -732,7 +732,7 @@ static void texture_written(int x0, int y0, int x1, int y1, int from_x, int from
         pc_room_flames_texture_written(x0, y0, x1, y1, from_x, from_y);
 }
 /* After a write into the space is recorded: the actors' twins whose place it reached are copied again from it, their records right after it (boot_sdk.c;
- * `moved` 0 an upload, 1 a copy or a fill). */
+ * `moved` 0 an upload, 1 a fill, a copy 1 | its mask bits << 1: set 2, check 4). */
 extern void pc_image_twins_space_written(int x0, int y0, int x1, int y1, int moved) __attribute__((weak));
 extern void pc_image_twins_stale(void) __attribute__((weak));
 static void texture_wrote(int x0, int y0, int x1, int y1, int moved)
@@ -1029,7 +1029,7 @@ typedef struct {
 typedef struct {
     vram_pixels p;
     unsigned id;
-    int make, iw, ih, depth, x, y, w, h;
+    int make, iw, ih, depth, x, y, w, h, mask;
 } image_record;
 static void vram_fill_event(int x, int y, int w, int h, int r, int g, int b, int colour, int frame)
 {
@@ -1105,6 +1105,11 @@ void pc_hwc_image_from_space(unsigned id, int sx, int sy, int x, int y, int w, i
     if (w > 0 && h > 0)
         image_event((image_record) { .id = id, .make = 2, .iw = sx, .ih = sy, .x = x, .y = y, .w = w, .h = h }, NULL);
 }
+void pc_hwc_image_copy(unsigned id, unsigned from, int sx, int sy, int x, int y, int w, int h, int mask)
+{
+    if (w > 0 && h > 0)
+        image_event((image_record) { .id = id, .make = 3, .depth = (int)from, .iw = sx, .ih = sy, .x = x, .y = y, .w = w, .h = h, .mask = mask }, NULL);
+}
 void pc_hwc_image_write(unsigned id, int x, int y, int w, int h, const uint16_t* words)
 {
     if (w > 0 && h > 0 && words)
@@ -1124,7 +1129,7 @@ void pc_hwc_vram_copy(int sx, int sy, int dx, int dy, int w, int h, int mask_set
     vram_copy_record q = { pc_hwc_next_2d_order(), sx, sy, dx, dy, w, h, mask_set, mask_check };
     texture_written(dx, dy, dx + w - 1, dy + h - 1, sx, sy);
     memcpy(record(C_VRAM_COPY, (int)sizeof q), &q, sizeof q);
-    texture_wrote(dx, dy, dx + w - 1, dy + h - 1, 1);
+    texture_wrote(dx, dy, dx + w - 1, dy + h - 1, 1 | (mask_set ? 2 : 0) | (mask_check ? 4 : 0));
     if (inline_now())
         pc_hwc_flush();
 }
@@ -1526,7 +1531,7 @@ static void apply_batch(batch* b)
         case C_IMAGE: {
             image_record q;
             memcpy(&q, r, sizeof q);
-            pc_hw_image(q.id, q.make, q.iw, q.ih, q.depth, q.x, q.y, q.w, q.h, vram_pixels_of(b, &q.p));
+            pc_hw_image(q.id, q.make, q.iw, q.ih, q.depth, q.x, q.y, q.w, q.h, q.mask, vram_pixels_of(b, &q.p));
             free(q.p.block);
             at += 1 + (int)sizeof q;
             break;

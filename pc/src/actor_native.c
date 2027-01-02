@@ -437,6 +437,25 @@ void pc_actor_texture_scroll(const void* actor, const int16_t move[4], int dx, i
     };
 }
 
+/* The actor's texture steps of this frame for its new list (the atlas motion between game frames: native_frag.glsl atlas_motion), read
+ * from its instance's twin when it has one (S4; without one, a twin fault drawn from the space, from the pages). Their boxes stay the
+ * page's: the twin is read at the page's texel less its place, as the list's texels are, so the position between two game frames rounds
+ * as it did (boxes in the twin's own coordinates moved it by a part of a texel here and there); S6, which gives the meshes the image's
+ * coordinates, makes them the image's. */
+static void texture_motion(uint32_t list, const void* object, const render_instance* instance)
+{
+    if (texture_steps.frame != render_frame_serial() || !texture_steps.count)
+        return;
+    render_texture_motion parts[RENDER_ACTOR_TEXTURE_PARTS];
+    int count = 0;
+    for (int i = 0; i < texture_steps.count && count < RENDER_ACTOR_TEXTURE_PARTS; i++)
+        if (texture_steps.actor[i] == object) {
+            parts[count] = texture_steps.motion[i];
+            parts[count++].in_twin = instance->twin != 0;
+        }
+    render_list_texture_motion(list, parts, count);
+}
+
 static model_mesh* mesh_for(const void* object, const void* model, int kind, uint32_t serial)
 {
     model_view m;
@@ -1524,14 +1543,6 @@ static uint32_t submit(int kind, const void* object, const void* model, unsigned
         list = render_list_begin(RENDER_LIST_ACTOR, &camera, &rules);
         if (!list)
             return 0;
-        if (texture_steps.frame == serial && texture_steps.count) {
-            render_texture_motion parts[RENDER_ACTOR_TEXTURE_PARTS];
-            int count = 0;
-            for (int i = 0; i < texture_steps.count && count < RENDER_ACTOR_TEXTURE_PARTS; i++)
-                if (texture_steps.actor[i] == object)
-                    parts[count++] = texture_steps.motion[i];
-            render_list_texture_motion(list, parts, count);
-        }
         group.object = object, group.matrices = last_matrices;
         group.serial = serial, group.list = list, group.ot = ot;
         group.instances = group.count = 0;
@@ -1619,6 +1630,8 @@ static uint32_t submit(int kind, const void* object, const void* model, unsigned
     memcpy(rec->palette, palette, (size_t)c->bones * sizeof *palette);
 
     actor_material(&instance, c, object, palette, has_previous ? previous : NULL, kind, blend, color, texture);
+    if (!merge)
+        texture_motion(list, object, &instance);
     pc_actor_rim_take(instance.rim, instance.rim_offset); /* the game's rim light on this body (actor_rim.h) */
     int shift = (int)(ot - group.ot);
     add_actor_pose(list, &instance, in_world, shift, object, model);

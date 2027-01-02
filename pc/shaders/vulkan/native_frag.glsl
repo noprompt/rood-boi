@@ -80,15 +80,17 @@ layout(location = 5) out vec4 fx_out;
 // the instance's twin image when it has one (S2: the texel less the image's place in the page, inside it: actor_native.c proves every
 // polygon's box lies in its image, and a texel outside it is drawn magenta, never another page's), else from the page. `res` is the page's
 // handles (the palette slot is the same for both).
+// The instance's twin's texel at `at`, its own coordinates: `outside` past its extent.
+uint twin_texel(ivec2 at, uint tpage, uvec2 res, uint outside) {
+    if (at.x < 0 || at.y < 0 || at.x >= (u.twin.w & 0xffff) || at.y >= (u.twin.w >> 16))
+        return outside;
+    uint t = texel_layer(uint(at.x), uint(at.y), list_image_layer(uint(u.twin.x)));
+    return min((tpage >> 7) & 3u, 2u) == 2u ? t : texel_slot(t, res.y);
+}
 uint list_texel(uint uu, uint vv, uint tpage, uvec2 res, uint win) {
     if (u.twin.x == 0)
         return texel_hand(uu, vv, tpage, res, win);
-    uvec2 w = window_wrap(uu, vv, win);
-    ivec2 at = ivec2(w) - u.twin.yz;
-    if (at.x < 0 || at.y < 0 || at.x >= (u.twin.w & 0xffff) || at.y >= (u.twin.w >> 16))
-        return 0x7c1fu;
-    uint t = texel_layer(uint(at.x), uint(at.y), list_image_layer(uint(u.twin.x)));
-    return min((tpage >> 7) & 3u, 2u) == 2u ? t : texel_slot(t, res.y);
+    return twin_texel(ivec2(window_wrap(uu, vv, win)) - u.twin.yz, tpage, res, 0x7c1fu);
 }
 #include "emissive.glsl"
 #include "material_graph.glsl"
@@ -107,19 +109,22 @@ ivec2 uv_wrap(ivec2 t, uint e, float k) {
 }
 // An actor scroll samples the atlas at the source window's position at
 // image time. The original texel still determines coverage and blend mode.
+// With a twin it samples the twin, at the page's texel less the twin's
+// place there (S4: as list_texel; the boxes stay the page's, so the
+// between-frames position rounds as it did); without one, the pages.
 uint atlas_texel(ivec2 p, int texels_per_word, uint clut) {
     // The source window's page resource (render_list_pages makes the pages current).
     int px = clamp((p.x / texels_per_word) / 64, 0, 15), py = clamp(p.y / 256, 0, 1);
     uint depth = texels_per_word == 4 ? 0u : texels_per_word == 2 ? 1u : 2u;
     return texel_hand(uint(p.x - px * 64 * texels_per_word) & 255u, uint(p.y - py * 256) & 255u, depth << 7, list_res(uint(px | py << 4) | depth << 7, clut), 0u);
 }
-vec3 atlas_motion(vec3 color, uvec2 at, uint tpage, uint clut, uint texel) {
+vec3 atlas_motion(vec3 color, uvec2 at, uint tpage, uint clut, uvec2 res, uint texel) {
     int first = uv_effects[0].offset.x;
     if (first == 0 || (u.window & 0xfffffu) != 0u || texel == 0u) return color;
     int depth = int((tpage >> 7) & 3u);
     if (depth > 2) return color;
     int pack = 4 >> depth;
-    ivec2 p = ivec2(int(tpage & 15u) * 64 * pack, int((tpage >> 4) & 1u) * 256) + ivec2(at & 255u);
+    ivec2 page = ivec2(int(tpage & 15u) * 64 * pack, int((tpage >> 4) & 1u) * 256), p = page + ivec2(at & 255u);
     for (int i = first; i < u.uv_count; i++) {
         float phase = uv_effects[i].shift.x;
         ivec4 dest = uv_effects[i].offset;
@@ -143,7 +148,7 @@ vec3 atlas_motion(vec3 color, uvec2 at, uint tpage, uint clut, uint texel) {
             if (w == 0.0) continue;
             ivec2 sample_at = base + axis;
             if (period > 0) sample_at.y = sources.y + sample_at.y % period;
-            uint sample_texel = atlas_texel(sample_at, pack, clut);
+            uint sample_texel = u.twin.x != 0 ? twin_texel(sample_at - page - u.twin.yz, tpage, res, 0u) : atlas_texel(sample_at, pack, clut);
             if (sample_texel == 0u || ((sample_texel ^ texel) & 0x8000u) != 0u) return color;
             sum += rgb(sample_texel) * w;
         }
@@ -473,7 +478,7 @@ void render() {
             texel = sum / cover;
             if (t == 0u) t = 0x7fffu;
         }
-        texel = atlas_motion(texel, at, tpage, clut, t);
+        texel = atlas_motion(texel, at, tpage, clut, res, t);
         if (t == 0u) discard;
         // Only texels with the STP bit are semi-transparent.
         semi = semi && (t & 0x8000u) != 0u;

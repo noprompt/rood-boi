@@ -165,7 +165,8 @@ in the space (pinned).
   PTGI paired frames within the old path's own noise; `tex_resources_smoke` with GI on; the emissive suites; `material_migration_check`.
   See "S3 as built".
 - **S4 Moves into the twin.** Moves and the patch write the twin (host copies), and the atlas motion uses image boxes. Check: the
-  opening's blink (`moves` case) equal to S2's run, `cutscene_player_smoke` digests, scroll smoothing captures.
+  opening's blink (`moves` case) equal to S2's run, `cutscene_player_smoke` digests, scroll smoothing captures. See "S4 as built" (the
+  atlas motion reads the twin; its boxes stay the page's until S6).
 - **S5 Gimmicks by image.** The rooms' gimmicks (`vs_actors_placeGimmick`: chests, levers, and anything else the room's gimmick table
   places; the one builder take with no actor, named there through `actor_native.c pc_object_native_gimmick`) get an image of their own,
   "gimmick.<room>.texture" at page 0x11 (64, 256) where their loader writes it today, with its palettes at (0x300 + slot * 16, 0xED /
@@ -270,6 +271,37 @@ S2 and S3 are the largest slices.
   - The instance carries its twin's page word (`render_instance.twin_page`, 0xffff for an unplaced image) beside its place: the area's
     source. S6 deletes it with `twin_place`.
 
+
+## S4 as built
+- **The moves write the twin.** `model_images.zig move` still queues the game's copy item (`pc_frame_move`: the space's copy, until S6)
+  and hands the move to the host by handle (`boot_sdk.c pc_image_move`: the image, the move's box in it, its source: the image itself
+  for a scroll or a frame within its texture, else the space: the ETM's frames, the battle sheet's patch). It is kept by the copy item
+  and made when the walk draws that item (`draw_items.c`: `pc_image_move_begin` before the item's copy, `pc_image_move_end` after), into
+  every twin of the image, as a record in order with the rest (`hw_cmd.h pc_hwc_image_copy`: within the twin, or from the space). The
+  item's own write into the image's texels is not followed from the space (a column twin's rows around its image still are). So the
+  twin is written at the same place in the records as the space's copy, and every present shows what main shows.
+  - The copy is the space's copy word for word (`gpu_hw.c move_words`, shared with the space's): row by row, 16 words a block, a block
+    of the source that the move has written already read as written, and the game's mask bits (set, check) as the copy had them. A plain
+    copy (read all, then write) is not: the Slime's scroll overlaps its own window, and its twin's column 61 differed from the image's at
+    6 to 22 words.
+  - A move whose image is parked or unplaced is made now into its kept texels, and its twin, as before (`pc_image_parked_move`,
+    `pc_image_unplaced_move`); a move whose source lies in a parked ETM's place, from the kept texels by handle (`pc_image_kept_move`).
+  - `images {twins}` counts the moves' copies as "moved", a copy or fill of the space that follows into a twin as "followed", and the
+    ones that reach an image's own texels with no move as strays (none in play: the opening, a fight, the Slime, 9/1's event skipped).
+    `images {read: {twin: true}}` reads a twin's words.
+  - The script's patch (`vs_event_restoreScriptTextureRectangle`, run by an event's skip: 9/1's entry event) is such a move, from the
+    battle sheet (470, 384) into Ashley's texture (rows 16-51).
+- **The atlas motion reads the twin.** An actor's texture steps go to its list with its instance's twin known (`actor_native.c
+  texture_motion`); with a twin the motion reads the twin (`native_frag.glsl atlas_motion`, `twin_texel`) at the page's texel less the
+  twin's place, as `list_texel` does, and `render_list_pages` makes no page current for it. **The boxes stay the page's:** boxes in the
+  twin's own coordinates moved the between-frames position by a part of a texel (float rounding of the interpolation at smaller
+  numbers): 53 pixels over 48 presents of the Dark Eye, mostly one level, one of ten. S6, which gives the meshes the image's coordinates,
+  makes the boxes the image's with them; until then the page offset is read by `list_texel`, the atlas motion and the key planes'
+  `cell_image_at`.
+- Checks: `texture_slots_smoke` `moves` (the twin's words are the image's at the blink's moved frame and after it, no stray), `scrolls`
+  (the Slime: 120 vsyncs of scrolls, the same) and `patch` (the patch made, the twin's words at the patch the image's at every vsync to
+  the skip's end and 10 past); presents on a simulated 144 Hz display equal to main's, pixel for pixel: the Slime and the Dark Eye (48
+  each), the opening's blink (96), 9/1's skip (120).
 
 ## A7's rooms' storage as built
 - A room polygon names its image: `room_polygon.h room_texture_image` gives ids 129..133 (`ROOM_IMAGE_FIRST`, one for each page word

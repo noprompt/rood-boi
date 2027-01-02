@@ -41,6 +41,8 @@ pub extern fn pc_image_free(image: Image) void;
 pub extern fn pc_image_model_at(x: c_int, y: c_int, given_up: c_int) Image;
 pub extern fn pc_image_parked_move(image: Image, rect: *const anyopaque, x: c_int, y: c_int) c_int;
 pub extern fn pc_image_kept_move(image: Image, rect: *const anyopaque, x: c_int, y: c_int) c_int;
+/// The same move into a placed image whose copy item is queued at `packet` (pc_frame_move): made into its twins when that item is drawn.
+pub extern fn pc_image_move(image: Image, rect: *const anyopaque, x: c_int, y: c_int, packet: *const anyopaque) c_int;
 pub extern fn pc_image_unplaced_place(name: [*c]const u8, w: c_int, h: c_int, depth: c_int, texels: ?*const anyopaque, record: c_int) Image;
 pub extern fn pc_image_unplaced_of(record: c_int) Image;
 pub extern fn pc_image_unplaced_add(record: c_int, from: c_int) void;

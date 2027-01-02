@@ -159,6 +159,11 @@ void pc_hwc_image_drop(unsigned id);
 /* ... a rectangle of the space (sx, sy, w, h) copied into (x, y) of image `id`, as the renderer's space holds it when the record is applied (an actor's
  * twin brought up to date with its place, in the records' order: boot_sdk.c pc_image_twins_space_written). */
 void pc_hwc_image_from_space(unsigned id, int sx, int sy, int x, int y, int w, int h);
+/* ... a texture move into image `id`: the rectangle (sx, sy, w, h) of host image `from` (it too, or another; 0: of the space) to (x, y), as
+ * the space's copy makes one (gpu_hw.c move_words: within one image, a block of the source that the move has written already is read as
+ * written; `mask` bit 0 sets the mask bit of each word written, bit 1 keeps a word whose mask bit is set). An actor's twin (boot_sdk.c
+ * pc_image_move_end). */
+void pc_hwc_image_copy(unsigned id, unsigned from, int sx, int sy, int x, int y, int w, int h, int mask);
 int pc_hwc_image_read(unsigned id, int x, int y, int w, int h, uint16_t* out);
 void pc_hwc_renderer_stats(pc_renderer_stats* out); /* what the renderer counts, every record before applied (RPC render_stats) */
 void pc_hwc_capture_view(pc_rq_readback* reply, int x, int y, int w, int h); /* the display rectangle's pixels, in the reply alone */

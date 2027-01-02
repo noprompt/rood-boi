@@ -69,6 +69,12 @@ extern int pc_image_parked_move(pc_image image, const short* rect, int x, int y)
 /* pc_image_kept_move: the same move into a placed image when its source lies in a parked image's place (an ETM under an effect's claim):
  * from the kept texels; 0 when no parked image holds the source. */
 extern int pc_image_kept_move(pc_image image, const short* rect, int x, int y);
+/* pc_image_move: the same move into a placed image, its copy item queued at `packet` (pc_frame_move): made into the image's twins from its
+ * source (the image itself, or the space) when the walk draws that item, between pc_image_move_begin (the item's index and its copy; 1
+ * when a move was queued with it) and pc_image_move_end (draw_items.c); 0 when the image is not placed or the move misses it. */
+extern int pc_image_move(pc_image image, const short* rect, int x, int y, const void* packet);
+extern int pc_image_move_begin(int item, int sx, int sy, int dx, int dy, int w, int h);
+extern void pc_image_move_end(void);
 extern pc_image pc_image_held(const char* name);
 /* An image given up where the game retires the pages it reserved for it (vs_render_retireTexturePages): still drawn from until the game's
  * own retirement frames have run (pc_image_advance_retirements, with vs_render_advanceTexturePageRetirements: two of them), then freed.
@@ -97,13 +103,16 @@ enum { PC_IMAGE_HOSTS = 64, PC_IMAGE_TWINS = 64, PC_IMAGE_HOST_W = 64, PC_IMAGE_
  * counted), or the image is larger than a twin. pc_image_twin_failed: why the last lookup (this or pc_image_twin_own) gave none.
  * pc_image_twin_fault: an actor mesh drawn without a twin (actor_native.c, once per record, texture and cause): counted, and an image
  * fault (fatal in a test run). pc_image_twins_stats: the live twins (returned), their copies and bytes so far by reason (placed, moved,
- * restored), the twins refused with the pool full, the actor texels no image held (a room gimmick's too) and the twin faults.
+ * restored, followed), the twins refused with the pool full, the actor texels no image held (a room gimmick's too), the twin faults and
+ * the strays (copies and fills of the space into an image's own texels that were no move). pc_image_twin_read: a rectangle of the
+ * image's twin (its own rows) as the renderer holds it (the RPC's), 0 when it has none.
  * pc_image_twins_forced: a test's (RPC images {twins, force}): 1 every lookup as if no image held the texels, 2 as if every twin were
  * taken, 0 off. Host state, never saved. */
 extern int pc_image_twin_for(int page_x, int page_y, const int box[4], int place[4]);
 extern const char* pc_image_twin_failed(void);
 extern void pc_image_twin_fault(const char* what, const char* name);
 extern void pc_image_twins_forced(int force);
+extern int pc_image_twin_read(pc_image image, int x, int y, int w, int h, unsigned short* out);
 /* The unplaced textures (boot_sdk.c; the plan's "Unplaced textures"): a model's texture whose load found no texture slot, an image born
  * parked (no place in the space, its texels kept with the table's, game state), drawn through its twin by the actor records in its mask.
  * pc_image_unplaced_place: the texels (w words by h rows, `depth` 0 4-bit or 1 8-bit) into a new one that `record` draws with (a fault,
@@ -121,8 +130,8 @@ extern void pc_image_unplaced_add(int record, int from);
 extern int pc_image_unplaced_drop(int record);
 extern int pc_image_unplaced_move(pc_image image, const short* rect, int x, int y, int ox, int oy);
 extern int pc_image_twin_own(pc_image image, int place[4]);
-extern int pc_image_twins_stats(unsigned long long copies[3], unsigned long long bytes[3], unsigned long long* refused, unsigned long long* unowned,
-    unsigned long long* faults);
+extern int pc_image_twins_stats(unsigned long long copies[4], unsigned long long bytes[4], unsigned long long* refused, unsigned long long* unowned,
+    unsigned long long* faults, unsigned long long* strays);
 extern pc_image pc_image_host(const char* name, int w, int h, pc_image_kind kind, int depth);
 extern pc_image pc_image_host_place(const char* name, int w, int h, pc_image_kind kind, int depth, const char** why);
 /* Any image of this name (pinned, placed or host) and its size, or 0 (no fault: the RPC's lookup). */

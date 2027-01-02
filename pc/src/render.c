@@ -2286,10 +2286,11 @@ int render_list_pages(uint32_t id, int (*visit)(void*, unsigned, unsigned), void
         }
     }
     /* Actor atlas motion (uv_effect_table; native_frag.glsl atlas_texel) samples its source windows, one texel past them for the filter: their
-     * pages, at the depth of the list's polygons (the palette is the polygon's own, visited above). */
+     * pages, at the depth of the list's polygons (the palette is the polygon's own, visited above); one read from its instance's twin, none
+     * (the twin is made current with the instance). */
     for (int i = 0; i < list->texture_motion_count && seen_count; i++) {
         const render_texture_motion* part = &list->texture_motion[i];
-        if (!part->destination[2])
+        if (!part->destination[2] || part->in_twin)
             continue;
         const int w = part->destination[2] + 1, h = (part->period_y ? part->period_y : part->destination[3]) + 1;
         for (int at = 0; at < (part->period_y ? 1 : 2); at++) {

@@ -57,11 +57,18 @@ their own).
 - Texture moves while parked (moves; a process of its own, the opening): an actor's texture frame starts to move (a blink: its frames
   from ETM page 0x1C); its image's place claimed (the test's claim: parked) until the blink is over: given up, it comes back with the frame
   it shows when it is never parked (the run again from the mark, no claim), not the one it showed at the claim (the frame, overlay and
-  scroll moves, and a script's patch, are made into the kept texels while parked: model_images.zig move).
+  scroll moves, and a script's patch, are made into the kept texels while parked: model_images.zig move). While placed, the moves write
+  its twin (S4: from their source when their copy item is drawn): at the moved frame and after the blink its twin's words are its own,
+  the moves counted, and no copy of the space followed into it (images {twins}: followed and strays 0).
   Then the ETM the frames come from (load_etm.zig): a placed image at its page; its page claimed (a test's claimer placed there, its
   texels written) from the vsync before the actor's next blink until the blink is over: the ETM parked, the actor's texture as in the
   same run with no claim (its frames from the ETM's kept texels); the claimer gone, the ETM back at its page with its own texels. A state
   saved there (parked, the blink to come) resumed in a new process: the same, there.
+- A texture that scrolls (scrolls): the Slime (its window moved within its texture, vs_actors_stepTextureScrolling) spawned; 120 vsyncs on,
+  its window has moved and its twin's words are its image's, by the moves (copies within the twin), none followed from the space.
+- A script's patch (patch): an event skipped (9/1's entry event, Start) moves the battle sheet's rectangle (470, 384, 18 x 36) into
+  Ashley's texture (vs_event_restoreScriptTextureRectangle): his image's words and its twin's there are the sheet's, its twin's words
+  there its own at every vsync to the skip's end and 10 past, none followed.
 - An effect's package textures over the enemies' pages (effects-free, effects-full; game/battle/effect_images.zig). An effect's texture
   files load at page 24 + the file's slot: 25-27 for most, 25-30 for Bloody Sin (action 181, effect 128), 25-31 for effect 272. Enemies
   lie in slots 4-11 (pages 10-11) and the slot-20 fallback (page 31); slots 12-19 (pages 29-30) the game gives only to actor objects 1
@@ -105,6 +112,8 @@ BLOODY_SIN, SOLID_SHOCK, SMALL = 181, 97, 55  # (actions: effects 128, 44 and 2)
 SMALL_IMAGES = {f"effect.2.{n}": 24 + n for n in range(1, 3)}  # (an effect of two pages, 25-26, as the attack's hit, effect 1)
 BLOODY_SIN_IMAGES = {f"effect.128.{n}": 24 + n for n in range(1, 7)}  # (E128_<n>.FBT at page 24 + its slot, n)
 SOLID_SHOCK_IMAGES = {f"effect.44.{n}": 24 + n for n in range(1, 4)}
+SLIME = 30  # (the bestiary's Slime: a texture window that scrolls, vs_actors_stepTextureScrolling)
+PATCH, PATCH_AT = (470, 384, 18, 36), (16, 400)  # (a skipped event's patch: vs_event_restoreScriptTextureRectangle's rectangle, and where it goes)
 BLOODY_SIN_PAGES, SOLID_SHOCK_PAGES = tuple(BLOODY_SIN_IMAGES.values()), tuple(SOLID_SHOCK_IMAGES.values())
 
 
@@ -146,8 +155,8 @@ def main():
     parser.add_argument("--cases", default="pair,twenty,unplaced,menus-reserved,failed-load,game_over,menus-full,menus-free,twin-faults",
                         help="the cases to run: pair (the 2-slot search), twenty (the slot-20 fallback), unplaced (no slot left), menus-full, "
                              "menus-reserved, menus-free "
-                             "(the shared sheets over slot 20), failed-load (a model whose texture does not load), game_over, twin-faults (an actor mesh with no twin, forced); parks, moves, effects-free, effects-full (parked textures in chains, an effect's "
-                             "pages over an enemy's: run.py's texture_slots_effects_smoke)")
+                             "(the shared sheets over slot 20), failed-load (a model whose texture does not load), game_over, twin-faults (an actor mesh with no twin, forced); parks, moves, scrolls, patch, effects-free, effects-full (parked "
+                             "textures in chains, texture moves, an effect's pages over an enemy's: run.py's texture_slots_effects_smoke)")
     args = parser.parse_args()
     cases = set(args.cases.split(","))
     if not models.disc_image():
@@ -778,6 +787,61 @@ def main():
             finally:
                 resumed.close()
 
+        def scrolls():
+            """A texture that scrolls (see the module's notes): the Slime's, made into its twin within the twin."""
+            case = "scrolls"
+            game.rewind()
+            slot = spawn(SLIME)
+            name, e = image_of(slot) if slot else (None, None)
+            check(e is not None, f"{case}: {names.get(SLIME)} spawned, its image placed ({slot}, {name}; {spawn_why[0]})")
+            if e is None:
+                return
+            state = f"vs_actors_actorRecords[{slot}]->textureScroll"
+            before, moved = [val(f"{state}[{i}]") for i in range(2)], game.call("images", twins=True)["copies"]["moved"]
+            game.run(120)
+            own = game.call("images", read={"name": name, "x": 0, "y": 0, "w": e["w"], "h": e["h"]})["words"]
+            twin = game.call("images", read={"name": name, "x": 0, "y": 0, "w": e["w"], "h": e["h"], "twin": True})["words"]
+            t = game.call("images", twins=True)
+            after = [val(f"{state}[{i}]") for i in range(2)]
+            check(after != before and twin == own and t["copies"]["moved"] > moved and t["copies"]["followed"] == 0 and t["strays"] == 0,
+                  f"{case}: its window scrolled ({before} -> {after}), {name}'s twin holds its words ({'the same' if twin == own else 'differ'}), "
+                  f"by the moves ({t['copies']['moved'] - moved}), none followed from the space ({t['copies']['followed']}, strays {t['strays']})")
+            remove(slot, case)
+
+        def patch():
+            """A script's patch into Ashley's texture (see the module's notes): an event skipped in 9/1."""
+            case = "patch"
+            game.call("room_goto", zone=9, room=1, enemies=False, scripts=True)
+            game.run(800)  # (its entry event's dialogue under way)
+            name = "model.0.texture"
+            e = {x["name"]: x for x in game.call("images", allocations=True)["live"]}.get(name)
+            check(e is not None and game.value("vs_event_skipState") == 1, f"{case}: in 9/1, its event skippable, {name} placed ({e})")
+            if e is None:
+                return
+            w, h, x, y = PATCH[2], PATCH[3], PATCH_AT[0] - e["x"], PATCH_AT[1] - e["y"]  # (the patch's box in the image)
+            box = {"name": name, "x": x, "y": y, "w": w, "h": h}
+            before = game.call("images", read=box)["words"]
+            game.press("start", vsyncs=3, settle=1)
+            ends, apart = None, []  # (the vsyncs its twin's words there were not its own: each vsync to the skip's end and 10 past)
+            for k in range(300):
+                game.run(1)
+                if game.call("images", read={**box, "twin": True})["words"] != game.call("images", read=box)["words"]:
+                    apart.append(k)
+                if ends is None and game.value("vs_event_skipState") == 0:
+                    ends = k
+                if ends is not None and k >= ends + 10:
+                    break
+            twin = game.call("images", read={**box, "twin": True})["words"]
+            own = game.call("images", read=box)["words"]
+            sheet = game.call("texmem", x=PATCH[0], y=PATCH[1], w=w, h=h)
+            sheet = sheet.get("words") or [int.from_bytes(bytes.fromhex(sheet["hex"])[i:i + 2], "little") for i in range(0, 2 * w * h, 2)]
+            t = game.call("images", twins=True)
+            check(ends is not None and twin == own == sheet and own != before and not apart and t["copies"]["followed"] == 0 and t["strays"] == 0,
+                  f"{case}: the event skipped ({ends} vsyncs), the patch made (its rows {'changed' if own != before else 'unchanged'}), its twin's "
+                  f"words there its own every vsync (apart at {apart[:5]}): {name}'s twin holds the battle sheet's rectangle at rows "
+                  f"{y}-{y + h - 1} ({'the same' if twin == sheet else 'differ'}) as its words do ({'the same' if own == sheet else 'differ'}), "
+                  f"none followed from the space ({t['copies']['followed']}, strays {t['strays']})")
+
         def moves():
             """An actor's texture frames moved while it is parked (see the module's notes): the opening's blinks."""
             case = "moves"
@@ -838,6 +902,18 @@ def main():
                     g.run(1)
                 g.mark()
                 closed = texels()
+
+                def twin_holds(when):
+                    """S4: the moves write the image's twin (from their source, as the space's copy is made), and no copy of the space
+                    is followed into it: its twin's words are its own, the moves counted, no stray."""
+                    own = g.call("images", read={"name": e["name"], "x": 0, "y": 0, "w": e["w"], "h": e["h"]})["words"]
+                    twin = g.call("images", read={"name": e["name"], "x": 0, "y": 0, "w": e["w"], "h": e["h"], "twin": True})["words"]
+                    t = g.call("images", twins=True)
+                    check(twin == own and t["copies"]["moved"] > 0 and t["copies"]["followed"] == 0 and t["strays"] == 0,
+                          f"{case}: {when}: {e['name']}'s twin holds its words ({'the same' if twin == own else 'differ'}), by the moves "
+                          f"({t['copies']['moved']}), none followed from the space ({t['copies']['followed']}, strays {t['strays']})")
+
+                twin_holds("the blink's frame moved")
                 g.call("images", claim={"name": "test.moves", "x": e["x"], "y": e["y"], "w": e["w"], "h": e["h"]})
                 parked_now = {x["name"]: x for x in g.call("images", allocations=True)["live"]}.get(e["name"], {}).get("parked")
                 seen = to_rest()
@@ -846,6 +922,7 @@ def main():
                 g.rewind()
                 to_rest()
                 stayed = texels()
+                twin_holds("the blink over")
                 if args.out:  # (the texture's words, for a look: at the claim, back, never parked)
                     import json
                     (out / "moves-texels.json").write_text(json.dumps({"image": e, "claim": closed, "back": back, "stayed": stayed}))
@@ -1225,6 +1302,16 @@ def main():
             ran = True
         if "moves" in cases:
             moves()
+        if "scrolls" in cases:
+            if ran:
+                relaunch()
+            scrolls()
+            ran = True
+        if "patch" in cases:
+            if ran:
+                relaunch()
+            patch()
+            ran = True
         for variant in ("free", "full"):
             if f"effects-{variant}" in cases:
                 if ran:

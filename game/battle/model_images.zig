@@ -121,7 +121,8 @@ pub fn follow(what: What, slot: c_int, x: c_int, y: c_int) ?Origin {
 
 extern fn pc_frame_move(packet: *anyopaque, rect: *const anyopaque, x: c_int, y: c_int) void;
 /// A texture move into the slot's image (the texture maps' frames, overlays and scrolls, a script's patch): the copy of `rect` (in the
-/// space) to (x, y), the image's place (origin). Queued as the game's move packet at `packet`, made in the frame; when the image is parked
+/// space) to (x, y), the image's place (origin). Queued as the game's move packet at `packet`, made in the frame, in the space and into the
+/// image's twins from its source (boot_sdk.c pc_image_move: the image itself for a scroll, else the space); when the image is parked
 /// (a claimer's texels lie there now, and are not the slot's to change), made now into its kept texels instead (boot_sdk.c
 /// pc_image_parked_move), so that it comes back showing the frame and the overlays it would show had it stayed. A source that is parked
 /// (an ETM's page while an effect holds it) is read from its kept texels either way. true when the packet was queued (the caller moves the
@@ -136,6 +137,8 @@ pub fn move(what: What, slot: c_int, packet: *anyopaque, rect: *const anyopaque,
     const here = held(what, slot);
     if (here != 0 and image.pc_image_kept_move(here, rect, x, y) != 0) return false;
     pc_frame_move(packet, rect, x, y);
+    // (and into the image's twins, from its source, when the copy item is drawn: S4; the space's copy goes with S6)
+    if (here != 0) _ = image.pc_image_move(here, rect, x, y, packet);
     return true;
 }
 

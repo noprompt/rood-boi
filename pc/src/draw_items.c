@@ -87,6 +87,9 @@ static struct {
     } splice_of[4];
 } book PC_SAVED_STATE;
 extern int pc_present_ui_record_on(int kind) __attribute__((weak));
+/* boot_sdk.c (images.h): a texture move into an actor's image, made into its twins when its copy item is drawn */
+extern int pc_image_move_begin(int item, int sx, int sy, int dx, int dy, int w, int h) __attribute__((weak));
+extern void pc_image_move_end(void) __attribute__((weak));
 static uint64_t ui_order[PC_UI_RECORDS];
 /* A record of shapes (pc_ui_shapes) is drawn where the walk drew its items, in the stretches of them it drew with nothing else in
  * between (`segment`): each stretch is a record of its own, at its first item's place, so what the game drew among them stays among them. */
@@ -2625,8 +2628,13 @@ static void draw_one(const pc_item* it, int* mode_in, unsigned* window_in, int i
         pc_draw_state_area(it->x[0], top, it->x[0] + it->w - 1, bottom, it->flags & PC_ITEM_OFFSET ? offset : NULL);
     } else if (it->kind == PC_ITEM_MASK)
         pc_draw_state_mask(it->x[0] != 0);
-    else if (it->kind == PC_ITEM_COPY)
+    else if (it->kind == PC_ITEM_COPY) {
+        /* (a texture move into an actor's image is made into its twins from its source as the space's copy is made: boot_sdk.c) */
+        const int moving = pc_image_move_begin && pc_image_move_begin(index, it->x[0], it->y[0], it->x[1], it->y[1], it->w, it->h);
         pc_draw_state_copy(it->x[0], it->y[0], it->x[1], it->y[1], it->w, it->h);
+        if (moving)
+            pc_image_move_end();
+    }
     else if (it->kind == PC_ITEM_NATIVE) {
         /* (a native list's marker: no draw mode of its own) */
     } else if (it->flags & PC_ITEM_BRACKET) {

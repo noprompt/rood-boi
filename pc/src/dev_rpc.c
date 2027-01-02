@@ -4672,13 +4672,14 @@ static void handle_method(int peer, const char* request)
         int twins = 0;
         if (params && member(params, "twins") && bool_value(member(params, "twins"), &twins) && twins) {
             /* {twins: true}: the actors' twins (images.h pc_image_twins_stats, S2): how many are live, their copies and bytes so far by reason
-             * (placed, moved, restored), the twins refused with the pool full, the actor texels no image held (a room gimmick's too) and
-             * the twin faults (actor meshes drawn from the space for want of a twin: 0 in every test). {force: "none"|"full"|"off"}: a
+             * (placed, moved, restored, followed), the twins refused with the pool full, the actor texels no image held (a room gimmick's
+             * too), the twin faults (actor meshes drawn from the space for want of a twin: 0 in every test) and the strays (copies and fills
+             * of the space into an image's own texels that were no texture move: 0 in every test). {force: "none"|"full"|"off"}: a
              * test's, every lookup from then on as if no image held the texels, or every twin were taken (images.h pc_image_twins_forced). */
-            extern int pc_image_twins_stats(unsigned long long*, unsigned long long*, unsigned long long*, unsigned long long*, unsigned long long*)
-                __attribute__((weak));
+            extern int pc_image_twins_stats(unsigned long long*, unsigned long long*, unsigned long long*, unsigned long long*, unsigned long long*,
+                unsigned long long*) __attribute__((weak));
             extern void pc_image_twins_forced(int) __attribute__((weak));
-            unsigned long long c[3], by[3], refused, unowned, faults;
+            unsigned long long c[4], by[4], refused, unowned, faults, strays;
             if (!pc_image_twins_stats || !pc_image_twins_forced) {
                 fail(peer, id, -32000, "no images in this build");
                 return;
@@ -4693,10 +4694,10 @@ static void handle_method(int peer, const char* request)
                 }
                 pc_image_twins_forced(!strcmp(how, "none") ? 1 : !strcmp(how, "full") ? 2 : 0);
             }
-            int live = pc_image_twins_stats(c, by, &refused, &unowned, &faults);
-            snprintf(result, sizeof result, "{\"live\":%d,\"copies\":{\"placed\":%llu,\"moved\":%llu,\"restored\":%llu},"
-                "\"bytes\":{\"placed\":%llu,\"moved\":%llu,\"restored\":%llu},\"refused\":%llu,\"unowned\":%llu,\"faults\":%llu}", live,
-                c[0], c[1], c[2], by[0], by[1], by[2], refused, unowned, faults);
+            int live = pc_image_twins_stats(c, by, &refused, &unowned, &faults, &strays);
+            snprintf(result, sizeof result, "{\"live\":%d,\"copies\":{\"placed\":%llu,\"moved\":%llu,\"restored\":%llu,\"followed\":%llu},"
+                "\"bytes\":{\"placed\":%llu,\"moved\":%llu,\"restored\":%llu,\"followed\":%llu},\"refused\":%llu,\"unowned\":%llu,"
+                "\"faults\":%llu,\"strays\":%llu}", live, c[0], c[1], c[2], c[3], by[0], by[1], by[2], by[3], refused, unowned, faults, strays);
             reply(peer, id, result);
             return;
         }
@@ -4704,12 +4705,14 @@ static void handle_method(int peer, const char* request)
             /* Host images and any image's words (images.h pc_image_host, pc_image_read; pc/docs/plans/2026-12-29-actors-by-image-handle.md S1):
              * {host: {name, w, h, kind, depth, words}} makes a host image (no place in the space; at most 64 words by 256 rows) and writes
              * `words` (w * h, row by row) into it if given ({handle}); it is given up by {unplace: handle}. {read: {name, x, y, w, h}}: the
-             * words of a rectangle of any image, pinned, placed or host (at most 16,384), as {x, y, w, h, words}. A refusal is an RPC
-             * error with the reason, never a fault. */
+             * words of a rectangle of any image, pinned, placed or host (at most 16,384), as {x, y, w, h, words}; with {twin: true} those
+             * of a model's or weapon's image's twin as the renderer holds them (S2, S4). A refusal is an RPC error with the reason, never a
+             * fault. */
             extern int pc_image_host_place(const char*, int, int, pc_image_kind, int, const char**) __attribute__((weak));
             extern int pc_image_size_named(const char*, int*, int*) __attribute__((weak));
             extern void pc_image_write(int, int, int, int, int, const void*) __attribute__((weak));
             extern void pc_image_read(int, int, int, int, int, void*) __attribute__((weak));
+            extern int pc_image_twin_read(int, int, int, int, int, unsigned short*) __attribute__((weak));
             static uint16_t words[64 * 256];
             const char* host = member(params, "host");
             const char* read = member(params, "read");
@@ -4764,11 +4767,16 @@ static void handle_method(int peer, const char* request)
                 why = "a rectangle inside the image";
             else if (w * h > (long long)(sizeof words / sizeof *words))
                 why = "at most 16,384 words a read";
+            int twin = 0;
+            bool_value(member(read, "twin"), &twin);
+            if (!why && twin && !(pc_image_twin_read && pc_image_twin_read(image, (int)x, (int)y, (int)w, (int)h, words)))
+                why = "the image has no twin";
             if (why) {
                 fail(peer, id, -32000, why);
                 return;
             }
-            pc_image_read(image, (int)x, (int)y, (int)w, (int)h, words);
+            if (!twin)
+                pc_image_read(image, (int)x, (int)y, (int)w, (int)h, words);
             int k = snprintf(result, sizeof result, "{\"x\":%lld,\"y\":%lld,\"w\":%lld,\"h\":%lld,\"words\":[", x, y, w, h);
             for (long long i = 0; i < w * h && k < (int)sizeof result - 16; i++)
                 k += snprintf(result + k, sizeof result - (size_t)k, "%s%u", i ? "," : "", (unsigned)words[i]);

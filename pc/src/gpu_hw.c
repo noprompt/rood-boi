@@ -1311,6 +1311,28 @@ static void texture_put(int x, int y, int w, int h, const uint16_t* pixels)
 }
 
 /* The copy sees its own earlier writes, in rows of 16-word blocks. */
+/* A move's words (the PS1's copy): `now` the destination's w x h words, given the result; `src` the source's as they were. Row by row, 16
+ * words a block, each block read before it is written: where the source word lies in the destination (`wrap_x`, `wrap_y`: the memory's
+ * size less one, for the offset's wrap; 0 when source and destination are two memories) it is read as the move has left it. A word is
+ * written unless `mask_check` and its own mask bit keep it, with the mask bit set when `mask_set`. */
+static void move_words(uint16_t* now, const uint16_t* src, int sx, int sy, int dx, int dy, int w, int h, int wrap_x, int wrap_y, int mask_set,
+    int mask_check)
+{
+    for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x += 16) {
+            uint16_t block[16];
+            int count = w - x < 16 ? w - x : 16;
+            for (int j = 0; j < count; j++) {
+                int rx = (sx + x + j - dx) & wrap_x, ry = (sy + y - dy) & wrap_y;
+                block[j] = wrap_x && rx < w && ry < h ? now[(size_t)ry * w + rx] : src[(size_t)y * w + x + j];
+            }
+            for (int j = 0; j < count; j++) {
+                uint16_t* dst = &now[(size_t)y * w + x + j];
+                if (!mask_check || !(*dst & 0x8000))
+                    *dst = (uint16_t)(block[j] | (mask_set ? 0x8000 : 0));
+            }
+        }
+}
 static void texture_copy(int sx, int sy, int dx, int dy, int w, int h, int mask_set, int mask_check)
 {
     if (w <= 0 || h <= 0 || w > 1024 || h > 512)
@@ -1320,20 +1342,7 @@ static void texture_copy(int sx, int sy, int dx, int dy, int w, int h, int mask_
     uint16_t* src = now + (size_t)w * (size_t)h;
     pc_tex_read(view, dx, dy, w, h, now);
     pc_tex_read(view, sx, sy, w, h, src);
-    for (int y = 0; y < h; y++)
-        for (int x = 0; x < w; x += 16) {
-            uint16_t block[16];
-            int count = w - x < 16 ? w - x : 16;
-            for (int j = 0; j < count; j++) {
-                int rx = (sx + x + j - dx) & 1023, ry = (sy + y - dy) & 511;
-                block[j] = rx < w && ry < h ? now[(size_t)ry * w + rx] : src[(size_t)y * w + x + j];
-            }
-            for (int j = 0; j < count; j++) {
-                uint16_t* dst = &now[(size_t)y * w + x + j];
-                if (!mask_check || !(*dst & 0x8000))
-                    *dst = (uint16_t)(block[j] | (mask_set ? 0x8000 : 0));
-            }
-        }
+    move_words(now, src, sx, sy, dx, dy, w, h, 1023, 511, mask_set, mask_check);
     texture_put(dx, dy, w, h, now);
 }
 
@@ -5442,9 +5451,10 @@ int pc_hw_texmem_read(int x, int y, int w, int h, uint16_t* out)
     return 1;
 }
 /* Host images (hw_cmd.h pc_hwc_image_*): kept by the renderer's store beside its pages (the null renderer's too). `make` 1 makes image `id`,
- * -1 gives it up, 0 writes the rectangle's words. A refusal (an id, size or rectangle out of range) is the game side's fault, named there
- * (boot_sdk.c checks before it sends): here it is counted and logged once. */
-void pc_hw_image(unsigned id, int make, int iw, int ih, int depth, int x, int y, int w, int h, const uint16_t* words)
+ * -1 gives it up, 0 writes the rectangle's words, 2 copies a rectangle of the space into it, 3 one of a host image (it too, or another).
+ * A refusal (an id, size or rectangle out of range) is the game side's fault, named there (boot_sdk.c checks before it sends): here it is
+ * counted and logged once. */
+void pc_hw_image(unsigned id, int make, int iw, int ih, int depth, int x, int y, int w, int h, int mask, const uint16_t* words)
 {
     static int said;
     int ok = 1;
@@ -5456,6 +5466,18 @@ void pc_hw_image(unsigned id, int make, int iw, int ih, int depth, int x, int y,
         if (ok) {
             pc_tex_read(renderer_view(), iw, ih, w, h, from);
             ok = pc_tex_image_write(&texture_versions, id, x, y, w, h, from);
+        }
+    } else if (make == 3) { /* (a move from host image `depth` at (iw, ih), or the space's for 0: hw_cmd.h pc_hwc_image_copy) */
+        static uint16_t from[PC_TEX_IMAGE_WORDS * PC_TEX_IMAGE_H], now[PC_TEX_IMAGE_WORDS * PC_TEX_IMAGE_H];
+        ok = w > 0 && h > 0 && w <= PC_TEX_IMAGE_WORDS && h <= PC_TEX_IMAGE_H && pc_tex_image_read(renderer_view(), id, x, y, w, h, now);
+        if (ok && depth)
+            ok = pc_tex_image_read(renderer_view(), (unsigned)depth, iw, ih, w, h, from);
+        else if (ok)
+            pc_tex_read(renderer_view(), iw, ih, w, h, from);
+        if (ok) {
+            const int one = (unsigned)depth == id ? 0x7fffffff : 0; /* (one image: the move reads what it has written, as in the space) */
+            move_words(now, from, iw, ih, x, y, w, h, one, one, mask & 1, mask & 2);
+            ok = pc_tex_image_write(&texture_versions, id, x, y, w, h, now);
         }
     } else if (make > 0)
         ok = pc_tex_image_set(&texture_versions, id, iw, ih, depth);
