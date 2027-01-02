@@ -26,7 +26,9 @@ pub fn loadMaterialPalette(index: c_int, material: c_int) callconv(.c) void {
         psx.conv(c_uint, count *% 2),
     );
     c.vs_main_memcpy(&model.uploadPalette, &model.workingPalette, @as(c_uint, @sizeOf(@TypeOf(model.uploadPalette))));
-    // the CLUT slot's row and column: native_model's (the weapon's palette place)
+    // ROOD_PC: the weapon's palette image (main.c), made before its colours go into its actor's slot; the commit writes them to it
+    c.vs_main_loadWeaponPalette(@as(c_int, model.clutSlotOffset), offset +% count);
+    // the CLUT slot's row and column: native_model's (the weapon's colours in its actor's bank slot)
     var slot: c_int = undefined;
     var colorOffset: c_int = undefined;
     c.pc_nm_weapon_palette_clut(model.clutSlotOffset, &slot, &colorOffset);

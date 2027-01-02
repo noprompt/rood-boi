@@ -1454,6 +1454,7 @@ static void vs_ending_creditsInitializeDisplay(int arg0, int arg1, int arg2, int
     vs_render_viewportWidth = arg0;
     vs_render_viewportHeight = temp_s1;
 
+    vs_main_givePalettesUp(); /* ROOD_PC: the weapons' and gimmicks' palette images, before the clear of the whole space (main.c) */
     pc_surface_clear(&rect, 0, 0, 0);
     vs_main_showFrame(vs_main_frameBuf);
 

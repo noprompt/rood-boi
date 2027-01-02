@@ -91,11 +91,14 @@ static const pc_image_home pc_image_shared[] __attribute__((section(".data.rood_
  * writer has, by the plan's table of every writer of the palette rows (the search and a census of a run: spells, menus, fights); no
  * other writer may write there while an owner's palette is placed (boot_sdk.c pc_image_guard_write: an image fault naming both). Each
  * slice that moves owners out of the PS1's rows gives the words it frees.
- * Room: 16 + 6 x 10 = 76 CLUTs of 16. Held now: the gimmicks', 16 gimmicks x (base + pulse) = 32 at most at once; a name given up and
- * asked for again before its retirement ran out keeps its place (pc_image_alloc_palette), so a room's reload needs no second set. */
+ * Room: 16 + 6 x 10 + 6 x 10 = 136 CLUTs of 16. What lives at once: the gimmicks', 16 x (base + pulse) = 32 CLUTs; the weapons', 20 models
+ * (actors 0-9's weapon and shield) of 48 or 96 colours, but no actor holds more than 96 (a 96-colour weapon is two-handed: no shield
+ * beside it), so 10 x 6 = 60 CLUTs, each 96 in one row. 92 of 136; a name given up and asked for again before its retirement ran out keeps
+ * its place (pc_image_alloc_palette), and one of another width is freed before its new one is placed, so a swap needs no second set. */
 static const pc_image_home pc_image_palette_pool[] __attribute__((section(".data.rood_host_names"))) = {
     { "palette.pool", PC_IMAGE_PALETTE, 0, 768, 245, 256, 1 }, /* (row 245: no writer; the effects' palettes end at 244, the actors' second rows start at 246) */
-    { "palette.pool", PC_IMAGE_PALETTE, 0, 928, 246, 96, 10 }, /* (rows 246-255 past the actors' 160 colours; the weapons' columns are rows 228-237) */
+    { "palette.pool", PC_IMAGE_PALETTE, 0, 928, 246, 96, 10 }, /* (rows 246-255 past the actors' 160 colours) */
+    { "palette.pool", PC_IMAGE_PALETTE, 0, 928, 228, 96, 10 }, /* (rows 228-237 past the actors' 160 colours: the weapons' columns, given up by the bank's commit) */
 };
 
 #endif

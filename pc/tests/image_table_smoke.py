@@ -81,8 +81,9 @@ def main():
         check(not missing, f"{name}: the loaders' names are owners (missing: {sorted(missing)})")
         placed = game.call("images", allocations=True)
         models = [image["name"] for image in placed["live"] if image["name"].startswith(("model.", "weapon."))]
-        others = [image["name"] for image in placed["live"] if not image["name"].startswith(("model.", "weapon.", "effect."))]
-        check(placed["pinned"] > 0 and not others, f"{name}: the homes are pinned and the images placed are models', weapons' and effects' textures (others: {others})")
+        others = [image["name"] for image in placed["live"] if not image["name"].startswith(("model.", "weapon.", "effect.", "palette.weapon."))]
+        check(placed["pinned"] > 0 and not others, f"{name}: the homes are pinned and the images placed are models', weapons' and effects' textures "
+              f"and the weapons' palettes (palette_weapons_smoke; others: {others})")
         held = game.value("vs_effects_loadedTextureSlots") & 0xFFFFFFFF
         stray = [image["name"] for image in placed["live"] if image["name"].startswith("effect.") and not image["retiring"]
                  and not held >> (image["x"] // 64 + 16 * (image["y"] // 256)) & 1]

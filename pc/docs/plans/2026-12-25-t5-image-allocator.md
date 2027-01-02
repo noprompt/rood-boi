@@ -131,7 +131,7 @@ rows 224 to 255, found two ways (2027-01-01):
 | 224-226 | all | room.palette (bank 0-2); the platform freeze at 226, 816-831 | a room's load; the freeze |
 | 227 | all | picture.palette (bank 3); the card screens' homes | a GIM picture, a menu background, a card screen |
 | 228-237 | 768-927 | actor.palette (bank 4-13: the actors' first rows, actor 9 at 237) | an actor's model parse, its appearance fade |
-| 228-237 | 928-1023 | the weapons' palettes (load_material_palette: model w at row 228 + w / 2, column 928 + (w & 1) x 48; a 96-colour one at an odd w runs into the next row's first 48) | a weapon's parse |
+| 228-237 | 928-1023 | none since the weapons' slice: the bank's commit writes an actor's row up to its 160 colours, and each weapon model's palette is an image of its own (below). Before it: the weapons' palettes, model w at row 228 + w / 2, column 928 + (w & 1) x 48 | |
 | 238 | all | the tiled background (main.palette_row, slot 14) | scenes 0500 and 0502 |
 | 239 | 768 on (the data's count: 128 in the census) | INITBTL's SYSTEM.DAT palette (main.palette_row) | the battle's start |
 | 240 | all | interface.fixed_palettes (a pinned home) | the battle's start |
@@ -140,7 +140,18 @@ rows 224 to 255, found two ways (2027-01-01):
 | 245 | all | none | |
 | 246-255 | 928-1023 | none | |
 
-The pool is row 245 and the 96 columns past the actors' second rows: 16 + 6 x 10 = 76 CLUTs of 16. (The first pool, rows 244 and 245, had
+The pool is row 245 and the 96 columns past the actors' rows, first and second: 16 + 6 x 10 + 6 x 10 = 136 CLUTs of 16.
+
+The weapons (the weapons' slice): each weapon model's palette an image of its own ("palette.weapon.<w>", 48 or 96 wide), made at its
+material palette's load (load_material_palette.zig, before its colours go in) and given up with the model (vs_content_releaseWeaponModel).
+The colours stay in the actor's bank slot, at 160 + 48 x (w & 1), where the game writes them (the material palette, the appearance
+transition) and where the actor's fades and the scene's (slot 13: actor 9's weapons) transform them; the commit writes them to the image.
+Rows 228-237, columns 928-1023 change hands in one build: from it on the bank's commit stops at 160 colours, so the old writer is gone
+before any image is placed there, and the guard stays silent (palette_weapons_smoke, fatal). The odd-model case: a 96-colour palette at
+an odd model would run 48 colours into the next row (and, in the bank, past its slot's colours into its own base colours). The game's
+data never does it: every shield model (OBJ 58-7F, and every enemy's shield in MAP/*.ZUD) has 48 colours, the 96-colour weapons (OBJ 22,
+38, 3F-57 but 47) are all two-handed (categories 3, 5, 7, 8, 9: no shield beside them), and no enemy holds a 96-colour weapon with a
+shield. So no weapon ever ran into another in the original layout, and ours draws the same (main against the slice: 0 pixels differ). (The first pool, rows 244 and 245, had
 row 244 under every effect's palettes, and a spell cast beside the gimmicks wrote over 16 of theirs. Nothing said so until the guard
 below.) The guard (boot_sdk.c `pc_image_guard_write`, from boot_runtime.c `stream_event`) makes it an image fault, fatal in a test run
 and naming both sides, whenever anyone but the image itself writes, fills or copies into a placed palette that is in use.

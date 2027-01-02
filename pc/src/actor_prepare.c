@@ -450,6 +450,16 @@ int pc_actor_drawn_fraction(const void* actor, float out[3])
     return 0;
 }
 
+/* The colours a loaded weapon's (or shield's) record draws with, as its palette image holds them now (main.c vs_main_weaponPaletteColours): 48 or 96, 0 when `weapon`
+ * is not a loaded weapon record. The model studio's dump writes them beside the weapon's (actor_native.c); rood-studio compares them with the file's for the material. */
+int pc_weapon_palette_state(const void* weapon, unsigned short* colours, int most)
+{
+    for (int slot = 0; slot < 20; slot++)
+        if (vs_battle_wepModels[slot] && (const void*)vs_battle_wepModels[slot] == weapon)
+            return vs_main_weaponPaletteColours(vs_battle_wepModels[slot]->clutSlotOffset, colours, most);
+    return 0;
+}
+
 /* The pose state of a loaded weapon's (or shield's) record by its names (native_model_formats.h pc_nm_weapon_pose): its scale, and for each bone the armature's parent, the
  * parent's length and the bone's turns from the bone info the loader keeps in the record. The weapon's bone chain (game/battle/weapon_model.zig) reads this and nothing
  * else of the record; rood-studio makes the same structure from the decoded file. 0 when `weapon` is not a loaded weapon record. */

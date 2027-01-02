@@ -71,6 +71,7 @@ extern int pc_dev_actor_gear_of(const void* p) __attribute__((weak));
 extern int pc_actor_pose_state(const void* object, pc_nm_actor_pose* state) __attribute__((weak));
 /* actor_prepare.c: the pose state of a loaded weapon's record (0: not a weapon's record). */
 extern int pc_weapon_pose_state(const void* weapon, pc_nm_weapon_pose* pose) __attribute__((weak));
+extern int pc_weapon_palette_state(const void* weapon, unsigned short* colours, int most) __attribute__((weak)); /* actor_prepare.c */
 extern int pc_weapon_texture_column(const void* weapon) __attribute__((weak)); /* actor_prepare.c */
 /* editor_inspect.cpp: which actor slot a model mesh was drawn for (-1: none known). */
 extern void pc_inspect_model_actor(uint32_t mesh, int slot) __attribute__((weak));
@@ -1017,6 +1018,7 @@ static int faces_exactly(const pc_nm_sort* s, const double (*v)[3])
 static struct {
     render_mesh mesh;
     int weapon; /* 1: `weapon` is the state, else `state` */
+    const void* object; /* the record drawn (a weapon's: its colours are read at the dump) */
     pc_nm_actor_pose state;
     pc_nm_weapon_pose weapon_state;
 } drawn_pose[8];
@@ -1038,7 +1040,7 @@ static void note_pose(render_mesh mesh, const void* object)
             at = i;
     if (at < 0)
         at = drawn_pose_next++ & 7;
-    drawn_pose[at].mesh = mesh, drawn_pose[at].weapon = is_weapon;
+    drawn_pose[at].mesh = mesh, drawn_pose[at].weapon = is_weapon, drawn_pose[at].object = object;
     if (is_weapon)
         drawn_pose[at].weapon_state = weapon;
     else
@@ -1054,7 +1056,7 @@ int pc_actor_native_pose(unsigned mesh, pc_nm_actor_pose* state)
     return 0;
 }
 /* The pose state of a mesh's newest draw into `path` (binary: "POSE", the bone count, the turns, the scale keys, then the actor's scale and three turns; a weapon's, in
- * `path`.weapon: "WPOS" and the pc_nm_weapon_pose as it stands). */
+ * `path`.weapon: "WPOS", the pc_nm_weapon_pose as it stands, then the count of the colours its palette image holds and those colours). */
 int pc_actor_native_pose_dump(unsigned mesh, const char* path)
 {
     pc_nm_actor_pose s;
@@ -1068,6 +1070,11 @@ int pc_actor_native_pose_dump(unsigned mesh, const char* path)
             int magic = 0x534f5057;
             fwrite(&magic, sizeof magic, 1, f);
             fwrite(&drawn_pose[i].weapon_state, sizeof drawn_pose[i].weapon_state, 1, f);
+            /* then the colours its palette image holds now (the count, then the words): where the image lies means nothing to the studio */
+            unsigned short colours[256];
+            int count = pc_weapon_palette_state ? pc_weapon_palette_state(drawn_pose[i].object, colours, 256) : 0;
+            fwrite(&count, sizeof count, 1, f);
+            fwrite(colours, sizeof colours[0], (size_t)count, f);
             fclose(f);
             return 0;
         }

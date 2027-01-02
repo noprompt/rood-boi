@@ -52,6 +52,8 @@ typedef struct {
     uint64_t key;
     unsigned char* zud; /* an enemy's file (its weapon and shield are parts of it) */
     unsigned zud_size;
+    unsigned short colours[96]; /* a weapon's: the colours decoded for its material (the first palette, then the material's), colour_count of them */
+    int colour_count;
 } loaded_model;
 
 /* The enemy's ZUD file name from the studio's catalog (pc/assets/studio/catalog.json: {"id": 14, "file": "Z009U01"}, ids and file names only). */
@@ -189,13 +191,16 @@ static int load_wep_part(loaded_model* lm, const unsigned char* data, unsigned s
     if (palette > 6)
         palette = 0;
     unsigned first = w->wep_first_palette_bytes, second = w->wep_palette_bytes;
-    unsigned char* clut = calloc(1, first + second);
-    memcpy(clut, w->palette, first);
-    memcpy(clut + first, w->wep_palettes + (size_t)palette * second, second);
+    if (first + second > sizeof lm->colours) {
+        fprintf(stderr, "[rood-studio] weapon: %u colours, more than a weapon's 96\n", (first + second) / 2);
+        return -1;
+    }
+    lm->colour_count = (int)(first + second) / 2;
+    memcpy(lm->colours, w->palette, first);
+    memcpy((unsigned char*)lm->colours + first, w->wep_palettes + (size_t)palette * second, second);
     int x, y;
     pc_nm_weapon_palette_at(c, &x, &y);
-    studio_palette_upload(x, y, (int)(first + second) / 2, clut);
-    free(clut);
+    studio_palette_upload(x, y, lm->colour_count, lm->colours);
     lm->clut = clut_word(x, y);
     return make_mesh(lm, "weapon");
 }
@@ -399,7 +404,9 @@ static int read_reference(const char* path, reference_t* r)
 }
 
 /* Decode equality: every polygon of the model as the studio decodes it against the game's, the page and CLUT words, the content key. */
-static int compare_reference(const loaded_model* lm, const reference_t* r, unsigned long long expect_key, int have_key)
+/* (by_colours: a weapon, whose palette is an image of its own the game places where it likes: its CLUT word is not compared, its colours are (compare_equipment). An actor's
+ * palette is still its bank row's, at a place the studio knows, so its word is compared; when the actors' palettes move to images of their own they need the same.) */
+static int compare_reference(const loaded_model* lm, const reference_t* r, unsigned long long expect_key, int have_key, int by_colours)
 {
     render_polygon* mine = NULL;
     int count = pc_nm_polygons(&lm->model, lm->u_add, lm->v_add, &mine);
@@ -423,11 +430,16 @@ static int compare_reference(const loaded_model* lm, const reference_t* r, unsig
     }
     for (int i = 0; i < 8; i++)
         bad |= diff[i] != 0;
-    int page_ok = (lm->tpage == r->tpage) && (lm->clut == r->clut);
+    int page_ok = (lm->tpage == r->tpage) && (by_colours || lm->clut == r->clut);
     int key_ok = !have_key || lm->key == expect_key;
+    char clut_text[32];
+    if (by_colours)
+        snprintf(clut_text, sizeof clut_text, "by its colours");
+    else
+        snprintf(clut_text, sizeof clut_text, "%04x/%04x", lm->clut, r->clut);
     fprintf(stderr,
-        "[rood-studio] compare: polygons %d/%d, differences: position %ld uv %ld colour %ld bone %ld code %ld flags %ld bias %ld page %ld; page %04x/%04x clut %04x/%04x %s; key %010llx %s\n",
-        count, r->polygons, diff[0], diff[1], diff[2], diff[3], diff[4], diff[5], diff[6], diff[7], lm->tpage, r->tpage, lm->clut, r->clut,
+        "[rood-studio] compare: polygons %d/%d, differences: position %ld uv %ld colour %ld bone %ld code %ld flags %ld bias %ld page %ld; page %04x/%04x clut %s %s; key %010llx %s\n",
+        count, r->polygons, diff[0], diff[1], diff[2], diff[3], diff[4], diff[5], diff[6], diff[7], lm->tpage, r->tpage, clut_text,
         page_ok ? "same" : "DIFFER", (unsigned long long)lm->key, key_ok ? "same" : "DIFFERS");
     free(mine);
     return bad || !page_ok || !key_ok;
@@ -552,8 +564,8 @@ static int compare_pose(const loaded_model* lm, const reference_t* r, int animat
 }
 
 /* The slot geometry against the game's own slot records (rood_studio_smoke.py hands it vs_render_legacyActorTextureSlots, 24 records, then vs_battle_wepTextures, 20, as hex: the
- * game's init builds them from native_model's slots, and the loaders' rectangles and fix-ups read the same): each record's page words (the page's corner) and CLUT word are
- * what the studio's own helpers make of the slot. */
+ * game's init builds them from native_model's slots, and the loaders' rectangles and fix-ups read the same): each record's page words (the page's corner), and an actor
+ * record's CLUT word, are what the studio's own helpers make of the slot. */
 static int check_slots(const char* hex)
 {
     unsigned char data[24 * 8 + 20 * 8];
@@ -573,11 +585,10 @@ static int check_slots(const char* hex)
         pc_nm_texture_slot place;
         unsigned want_tpage, want_clut;
         if (weapon) {
-            int x, y;
             if (!pc_nm_weapon_texture_slot(i, &place))
                 return 1;
-            pc_nm_weapon_palette_at(i, &x, &y);
-            want_tpage = tpage_word(1, place.page_x, place.page_y) & 0x1f, want_clut = clut_word(x, y);
+            /* (no CLUT word: a weapon is drawn with its palette image's, wherever the game placed it; its colours are compared with the model's, compare_equipment) */
+            want_tpage = tpage_word(1, place.page_x, place.page_y) & 0x1f, want_clut = clut;
         } else {
             if (!pc_nm_actor_texture_slot(i, &place))
                 return 1;
@@ -590,7 +601,7 @@ static int check_slots(const char* hex)
     }
     pc_nm_texture_slot out;
     bad |= pc_nm_actor_texture_slot(24, &out) || pc_nm_actor_texture_slot(-1, &out) || pc_nm_weapon_texture_slot(20, &out);
-    fprintf(stderr, "[rood-studio] the 24 actor and 20 weapon texture slots %s the game's records\n", bad ? "differ from" : "equal");
+    fprintf(stderr, "[rood-studio] the 24 actor texture slots (page and CLUT) and the 20 weapon ones (page) %s the game's records\n", bad ? "differ from" : "equal");
     return bad;
 }
 
@@ -1046,9 +1057,11 @@ static int weapon_chain(const pc_nm_model* weapon, const render_transform* hand,
     return pc_nm_weapon_transforms(&pose, hand, out);
 }
 
-/* The weapon pose state the game wrote beside a weapon's dump (<path>.pose.weapon); 0 when it is not there. */
-static int read_weapon_pose_state(const char* reference, pc_nm_weapon_pose* pose)
+/* The weapon pose state the game wrote beside a weapon's dump (<path>.pose.weapon), and after it the colours its palette image held (`colours`, their count in
+ * `*count`: 0 when the file has none); 0 when it is not there. */
+static int read_weapon_pose_state(const char* reference, pc_nm_weapon_pose* pose, unsigned short colours[256], int* count)
 {
+    *count = 0;
     char path[1100];
     snprintf(path, sizeof path, "%s.pose.weapon", reference);
     FILE* f = fopen(path, "rb");
@@ -1056,8 +1069,26 @@ static int read_weapon_pose_state(const char* reference, pc_nm_weapon_pose* pose
         return 0;
     int magic = 0;
     int ok = fread(&magic, sizeof magic, 1, f) == 1 && magic == 0x534f5057 && fread(pose, sizeof *pose, 1, f) == 1;
+    int n = 0;
+    if (ok && fread(&n, sizeof n, 1, f) == 1 && n > 0 && n <= 256 && fread(colours, sizeof colours[0], (size_t)n, f) == (size_t)n)
+        *count = n;
     fclose(f);
     return ok;
+}
+
+/* The colours a weapon is drawn with: the game's palette image's at the dump (`game`, `count` of them: the dump's .pose.weapon) against the file's for this material, every
+ * one. (Where the image lies means nothing: the game places it where it likes.) 0: equal. */
+static int compare_weapon_colours(const loaded_model* w, const unsigned short* game, int count, int material)
+{
+    int ok = count > 0 && count == w->colour_count && !memcmp(game, w->colours, (size_t)count * 2);
+    int first_bad = -1;
+    for (int i = 0; !ok && i < count && i < w->colour_count && first_bad < 0; i++)
+        first_bad = game[i] != w->colours[i] ? i : -1;
+    fprintf(stderr, "[rood-studio] the weapon's colours (material %d): %d in the game's palette image, %d decoded here: %s", material, count, w->colour_count, ok ? "equal" : "DIFFER");
+    if (first_bad >= 0)
+        fprintf(stderr, " (first at %d: %04x in the game, %04x here)", first_bad, game[first_bad], w->colours[first_bad]);
+    fprintf(stderr, "\n");
+    return !ok;
 }
 
 /* The weapon the game drew in the hand, as matched: kept for the picture (its model, and the game's own dump of it: the bones and the page words it drew with). */
@@ -1110,10 +1141,13 @@ static int compare_equipment(const loaded_model* body, const char* kind, const c
         free(mine);
         if (same) {
             fprintf(stderr, "[rood-studio] weapon in slot %d: ", slot);
-            status = compare_reference(&w, &ref, 0, 0);
+            status = compare_reference(&w, &ref, 0, 0, 1);
             /* the pose the placement reads: the game's, from its weapon record by its names, against the decoded model's, exactly */
             pc_nm_weapon_pose game_pose, mine_pose;
-            if (read_weapon_pose_state(second, &game_pose)) {
+            unsigned short game_colours[256];
+            int game_count = 0;
+            if (read_weapon_pose_state(second, &game_pose, game_colours, &game_count)) {
+                status |= compare_weapon_colours(&w, game_colours, game_count, material);
                 int ok = pc_nm_weapon_pose_of(&w.model, &mine_pose) >= 0 && game_pose.bones == mine_pose.bones && game_pose.scale == mine_pose.scale;
                 for (int i = 0; ok && i < mine_pose.bones; i++)
                     ok = game_pose.parent[i] == mine_pose.parent[i] && game_pose.parent_length[i] == mine_pose.parent_length[i] && !memcmp(game_pose.turns[i], mine_pose.turns[i], sizeof game_pose.turns[i]);
@@ -1287,7 +1321,19 @@ static int run_fixed(int argc, char** argv)
         free(raw);
     }
     if (have_ref) {
-        status |= compare_reference(&lm, &ref, expect_key, have_key);
+        int weapon = !strcmp(kind, "weapon");
+        status |= compare_reference(&lm, &ref, expect_key, have_key, weapon);
+        if (weapon) { /* a weapon shown alone: its colours, as a held one's */
+            pc_nm_weapon_pose game_pose;
+            unsigned short game_colours[256];
+            int game_count = 0;
+            /* (as its pose: only beside a dump of a draw the game noted; a held picture's dump has none, and rood_studio_smoke asks for the comparison where it
+             * checks the decode) */
+            if (read_weapon_pose_state(reference_path, &game_pose, game_colours, &game_count))
+                status |= compare_weapon_colours(&lm, game_colours, game_count, standalone_weapon_material);
+            else
+                fprintf(stderr, "[rood-studio] the weapon's colours: no weapon state beside the game's dump (%s.pose.weapon): not compared\n", reference_path);
+        }
         unsigned char* hold_file = NULL;
         unsigned hold_size = 0;
         if (hold >= 0 && strcmp(kind, "character") == 0) { /* a character holding a weapon: its file from the disc */

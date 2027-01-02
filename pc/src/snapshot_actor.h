@@ -6,6 +6,7 @@
 
 #define SNAPSHOT_ACTOR_SLOTS 16
 #define SNAPSHOT_ACTOR_ANIMATION_LINKS 9
+#define SNAPSHOT_ACTOR_WEAPONS 20 /* the weapon roster, vs_battle_wepModels */
 
 typedef struct {
     size_t bytes;
@@ -19,6 +20,9 @@ typedef struct {
     size_t allegiance;
     size_t second_part; /* in a two-part enemy's block (kind two_part_actor): its second part's object, a model */
     size_t object_region; /* the room an object takes in a block of objects (VS_OBJECT_REGION) */
+    size_t weapon_slots; /* in an actor's block (kind vs_battle_actor_dat): its two weapon model records (modelSlots), each weapon_bytes */
+    size_t weapon_bytes;
+    size_t weapon_links[2]; /* a weapon record's pointers: its geometry (offsets) and its sequence (seq) */
 } snapshot_actor_layout;
 
 typedef struct {
@@ -98,8 +102,36 @@ static inline int snapshot_actor_model(char* arena, const char* free_root, size_
  * for its data slot, vs_field_spawnRoomActors) may alias the same actor allocation. The model,
  * stats and equipment pointers in the actor header are interior links to
  * that allocation. The model's own links have separate owners. */
+/* An actor's weapon records that the weapon roster (vs_battle_wepModels) does not reach: one whose model was given up
+ * (vs_content_releaseWeaponModel clears the roster's entry, not the record) keeps its pointers, into the heap (Ashley's: the common
+ * geometry buffers, still there; another actor's: the geometry block it freed), and the game writes over the whole record before it uses
+ * it again (parse_wep.zig: the copy or the parse). Those pointers are places in the heap like any other; a record the roster reaches is
+ * the roster's (snapshot_weapon_models), which runs after this in both directions, so its entries are still as the state holds them here:
+ * raw when saving, encoded when loading. */
+static inline int snapshot_actor_weapon_records(char* arena, size_t units, uintptr_t base, size_t offset, size_t bytes,
+    const char* weapons, snapshot_actor_layout layout, int encode)
+{
+    if (!layout.weapon_bytes || bytes < layout.weapon_slots + 2 * layout.weapon_bytes)
+        return 0;
+    for (size_t k = 0; k < 2; k++) {
+        size_t record = offset + layout.weapon_slots + k * layout.weapon_bytes;
+        int reached = 0;
+        for (size_t i = 0; i < SNAPSHOT_ACTOR_WEAPONS && !reached; i++) {
+            uintptr_t saved;
+            memcpy(&saved, weapons + i * sizeof saved, sizeof saved);
+            reached = saved && (encode ? saved >= base && saved - base == record : saved - 1 == record);
+        }
+        if (reached)
+            continue;
+        for (size_t j = 0; j < 2; j++)
+            if (!snapshot_actor_relative(arena + record + layout.weapon_links[j], base, units * VS_HEAP_UNIT, encode))
+                return 0;
+    }
+    return 1;
+}
+
 static inline int snapshot_actor_links(char* arena, const char* free_root, char* roster,
-    char* player, char* pending, char* pending_object, uintptr_t base, snapshot_actor_layout layout, int active, int encode)
+    char* player, char* pending, char* pending_object, const char* weapons, uintptr_t base, snapshot_actor_layout layout, int active, int encode)
 {
     size_t units = snapshot_heap_capacity() / VS_HEAP_UNIT - 1;
     snapshot_actor_allocation actors[SNAPSHOT_ACTOR_SLOTS + 3];
@@ -163,6 +195,9 @@ static inline int snapshot_actor_links(char* arena, const char* free_root, char*
          * part's object: a model like the actor's own (its shape, sequences and pose scripts). */
         unsigned kind;
         memcpy(&kind, actor - VS_HEAP_UNIT + offsetof(vs_main_HeapHeader, kind), sizeof kind);
+        if (kind == VS_HEAP_KIND_vs_battle_actor_dat &&
+            !snapshot_actor_weapon_records(arena, units, base, offset, actors[i].bytes, weapons, layout, encode))
+            return 0;
         if (kind == VS_HEAP_KIND_two_part_actor &&
             (actors[i].bytes < layout.second_part ||
                 !snapshot_actor_model_data(arena, free_root, units, base, actor + layout.second_part,

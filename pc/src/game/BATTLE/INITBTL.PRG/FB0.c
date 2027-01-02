@@ -47,11 +47,9 @@ void vs_actors_actorTextureSlotIds(void)
 
     for (i = 0; i < 20; ++i) {
         pc_nm_texture_slot place;
-        int palette_x, palette_y;
         pc_nm_weapon_texture_slot(i, &place);
-        pc_nm_weapon_palette_at(i, &palette_x, &palette_y);
         vs_battle_wepTextures[i].tpage = vs_texturePageKey(1, 0, place.page_x, place.page_y);
-        vs_battle_wepTextures[i].clut0 = vs_texturePaletteKey(palette_x, palette_y);
+        /* ROOD_PC: no CLUT word: a weapon is drawn with its palette image's (main.c vs_main_weaponPaletteWord) */
         vs_battle_wepTextures[i].refCount = 0;
     }
 

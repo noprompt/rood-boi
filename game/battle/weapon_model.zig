@@ -110,7 +110,7 @@ pub fn drawWeaponModel(weapon: ?*v.vs_battle_wepModels_t, source: ?*v.MATRIX) ca
         const rejected = psx.weak(PhotoRejectedFlat, "pc_photo_actor_rejected_flat");
         if (accepted or rejected != null) {
             const tpage = psx.conv(u16, psx.at(v.g.vs_battle_wepTextures(), w.texSlot).tpage);
-            const clut = psx.conv(u16, psx.at(v.g.vs_battle_wepTextures(), w.clutSlotOffset).clut0);
+            const clut: u16 = @intCast(c.vs_main_weaponPaletteWord(@as(c_int, w.clutSlotOffset))); // ROOD_PC: its palette image's word (main.c)
 
             const group: c_uint = psx.getBits(&a.instance, "actionAnimationState");
             var value: c_int = 0;

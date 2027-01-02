@@ -8002,6 +8002,17 @@ static struct {
     u_short pending; /* a bit a gimmick */
     int base[PALETTE_GIMMICK_COUNT], pulse[PALETTE_GIMMICK_COUNT]; /* pc_image handles (images.h), 0 none */
 } _gimmickPalettes;
+/* ROOD_PC: the weapons': each weapon model's palette an image of its own (model w, 0-19: actor w / 2's weapon, w odd its shield), 48 or 96
+ * colours wide as its file says (made at its material palette's load, load_material_palette.zig, given up with the model:
+ * vs_content_releaseWeaponModel). Its colours stay with its actor's in the bank, slot 4 + w / 2 at 160 + 48 x (w & 1), where the game
+ * writes them (the material palette, the actor's appearance transition) and where the actor's fades and the scene's (slot 13, actor 9's
+ * weapons) transform them with the actor's; the commit writes them to the image, not to the row's columns 928-1023. (The game's data never
+ * puts a 96-colour palette at an odd model: the shields' are all 48, and the 96-colour weapons are two-handed, so no shield beside them.) */
+enum { PALETTE_WEAPON_COUNT = 20, PALETTE_WEAPON_FIRST = 160 };
+static struct {
+    int image[PALETTE_WEAPON_COUNT]; /* pc_image handles (images.h), 0 none */
+    u_char width[PALETTE_WEAPON_COUNT]; /* its colours: 48 or 96 */
+} _weaponPalettes;
 /* A fade's record by slot: a bank slot (0-13), or the gimmicks' (PALETTE_GIMMICKS). */
 #define _PAL_SLOT(s) (*((s) == PALETTE_GIMMICKS ? &_gimmickPalettes.fade : &_clutState.slots[(s)]))
 #define _PAL_COLOURS(s) ((s) == PALETTE_GIMMICKS ? _gimmickPalettes.colours : _clutBuffer[(s)])
@@ -8182,6 +8193,7 @@ static void _displayLoadingScreen(void)
     _loadingScreenFields = 0;
     _loadingScreenDrawPending = 0;
 #ifdef ROOD_PC
+    vs_main_givePalettesUp(); /* (the clear below: the whole space) */
     if (pc_load_screen_auto()) {
         /* load_screen auto: the screen is black (the title's fade ends there; a restart has blanked the display) and the picture waits for
          * load_screen_delay (_loadHeld). */
@@ -8621,6 +8633,7 @@ static void _beginTitleLoad(void)
 {
     RECT rect = { .x = 0, .y = 0, .w = 1024, .h = 512 };
     pc_load_mark("execTitle");
+    vs_main_givePalettesUp(); /* (the clear: the whole space) */
     pc_surface_clear(&rect, 0, 0, 0);
     _displayLoadingScreen();
     _phase = _phaseTitleLoad;
@@ -11809,6 +11822,7 @@ static void vs_render_stopClutTransition(int arg0) { _clutState.slots[arg0].anim
 extern int pc_image_alloc_palette(const char* name, int w, int h);
 extern void pc_image_write(int image, int x, int y, int w, int h, const void* words);
 extern unsigned short pc_image_palette_word(int image, int x, int y);
+extern void pc_image_read(int image, int x, int y, int w, int h, void* words);
 extern void pc_image_release_named(const char* name);
 static void _gimmickPaletteName(char* out, int size, int g, int pulse) { pc_format(out, size, pulse ? "palette.gimmick.%d.pulse" : "palette.gimmick.%d", g); }
 extern int pc_image_live_handle(int image);
@@ -11873,6 +11887,73 @@ void vs_main_releaseGimmickPalettes(int g)
         _gimmickPaletteName(name, sizeof name, g, 1), pc_image_release_named(name);
     _gimmickPalettes.base[g] = _gimmickPalettes.pulse[g] = 0;
     _gimmickPalettes.pending &= ~(1u << g);
+}
+static void _weaponPaletteName(char* out, int size, int w) { pc_format(out, size, "palette.weapon.%d", w); }
+/* Weapon model w's image, 0 when it has none (never made, given up, or every placed image given up at the title). */
+static int _weaponImage(int w)
+{
+    int* held = &_weaponPalettes.image[w];
+    if (*held && !pc_image_live_handle(*held))
+        *held = 0;
+    return *held;
+}
+/* Weapon model w's palette image, `count` colours wide (48 or 96), made before its colours go into its actor's slot (load_material_palette:
+ * a model parsed, a material changed); one of another width is given up for it. The slot's colours go to it at the next commit. */
+void vs_main_loadWeaponPalette(int w, int count)
+{
+    if ((unsigned)w >= PALETTE_WEAPON_COUNT || count <= 0 || count > 256 - PALETTE_WEAPON_FIRST)
+        return;
+    char name[32];
+    _weaponPaletteName(name, sizeof name, w);
+    if (_weaponImage(w) && _weaponPalettes.width[w] != count)
+        pc_image_release_named(name), _weaponPalettes.image[w] = 0;
+    if (!_weaponImage(w))
+        _weaponPalettes.image[w] = pc_image_alloc_palette(name, count, 1), _weaponPalettes.width[w] = (u_char)count;
+    _clutState.uploadPending |= 1u << (4 + w / 2);
+}
+/* The CLUT word weapon model w draws with (none: an image fault, fatal in a test run). */
+int vs_main_weaponPaletteWord(int w)
+{
+    int image = (unsigned)w < PALETTE_WEAPON_COUNT ? _weaponImage(w) : 0;
+    if (!image) {
+        extern void pc_image_fault(const char* what, const char* name);
+        char name[32];
+        _weaponPaletteName(name, sizeof name, w);
+        pc_image_fault("a weapon drawn with no palette image of its own", name);
+        return 0;
+    }
+    return pc_image_palette_word(image, 0, 0);
+}
+/* The colours weapon model w's image holds (its width of them, at most `most`, into `out`), as its draws read them; 0 when it has none. The
+ * model studio's dump (actor_native.c) writes them for rood-studio to compare with the colours it decodes from the file for the material. */
+int vs_main_weaponPaletteColours(int w, u_short* out, int most)
+{
+    int image = (unsigned)w < PALETTE_WEAPON_COUNT ? _weaponImage(w) : 0;
+    int count = image ? _weaponPalettes.width[w] : 0;
+    if (!count || count > most)
+        return 0;
+    pc_image_read(image, 0, 0, count, 1, out);
+    return count;
+}
+/* Weapon model w given up: its image too (freed after the game's retirement frames, as the draws already made may still read it). */
+void vs_main_releaseWeaponPalette(int w)
+{
+    if ((unsigned)w >= PALETTE_WEAPON_COUNT || !_weaponImage(w))
+        return;
+    char name[32];
+    _weaponPaletteName(name, sizeof name, w);
+    pc_image_release_named(name);
+    _weaponPalettes.image[w] = 0;
+}
+/* The whole texture space cleared to load another game or program (the loading screen, the title's load, the credits): the weapons' and
+ * gimmicks' colours went with it on the PS1, and their owners go with the battle state before anything draws again; their images are given
+ * up here, before the clear, so it writes into no placed palette (the guard). A model loaded again asks for its image again. */
+void vs_main_givePalettesUp(void)
+{
+    for (int w = 0; w < PALETTE_WEAPON_COUNT; ++w)
+        vs_main_releaseWeaponPalette(w);
+    for (int g = 0; g < PALETTE_GIMMICK_COUNT; ++g)
+        vs_main_releaseGimmickPalettes(g);
 }
 /* The scene's fade on the gimmicks' palettes (vs_render_transformSceneColors: with the room's slots, as slot 13 was). */
 void vs_main_transformGimmickPalettes(int mode, int duration, short rOffset, int gOffset, int bOffset)
@@ -12039,7 +12120,7 @@ void vs_render_captureRoomBackgroundColors(void)
 /* The owner of a bank slot's row, by its slot (pc/docs/plans/2026-12-25-t5-image-allocator.md "The palette rows by owner"). */
 static const char* _bankOwner(int slot)
 {
-    return slot < 3 ? "room.palette" : slot == 3 ? "picture.palette" : slot < 13 ? "actor.palette" : "gimmick.palette";
+    return slot < 3 ? "room.palette" : slot == 3 ? "picture.palette" : "actor.palette";
 }
 /* ROOD_PC: a state put back (a save state, a rewind, an engine reload resumed: draw_items.c pc_frame_restored): every row goes at the next
  * commit, whatever the restored uploadPending says (a state made before the bank went by owner held 1 for "the whole bank"). Host data:
@@ -12071,13 +12152,14 @@ void vs_main_commitClut(void)
 #endif
 
     /* ROOD_PC: each slot's row by itself, when its colours changed, named by its owner (the slots a bit each of uploadPending): the room's
-     * rows (0-2), the pictures' and menus' (3), the actors' and their weapons' (4-12), the gimmicks' (13). */
+     * rows (0-2), the pictures' and menus' (3), the actors' (4-13: their own 160 colours; their weapons' go to the weapons' images). */
     for (int slot = 0; slot < 14 && _clutState.uploadPending != 0; ++slot) {
         if (!(_clutState.uploadPending & (1u << slot)))
             continue;
         _clutState.uploadPending &= ~(1u << slot);
-        setRECT(&rect, 768, 224 + slot, 256, 1);
 #ifdef ROOD_PC
+        /* (an actor's row: its own 160 colours; its weapons' go to their images, below) */
+        setRECT(&rect, 768, 224 + slot, slot >= 4 ? PALETTE_WEAPON_FIRST : 256, 1);
         const u_short* palette = _clutBuffer[slot];
         pc_upload_role role = slot < 3 && roomDimUpload ? PC_UPLOAD_ROOM_DIM : PC_UPLOAD_TEXTURE;
         if (slot < 3 && peekRoomLevel > 0.0f && (roomDimSlots & (1u << slot))) { /* each dimmed channel that far back to the base palette (what the game's own restore goes to) */
@@ -12092,7 +12174,14 @@ void vs_main_commitClut(void)
             palette = peekRoomClut[slot];
         }
         pc_surface_upload(&rect, palette, role, PC_IMAGE_PALETTE, _bankOwner(slot));
+        for (int k = 0; slot >= 4 && k < 2; ++k) {
+            int w = (slot - 4) * 2 + k, first = PALETTE_WEAPON_FIRST + 48 * k;
+            if (_weaponImage(w))
+                pc_image_write(_weaponPalettes.image[w], 0, 0, _weaponPalettes.width[w] < 256 - first ? _weaponPalettes.width[w] : 256 - first, 1,
+                    &_clutBuffer[slot][first]);
+        }
 #else
+        setRECT(&rect, 768, 224 + slot, 256, 1);
         pc_palette_upload(&rect, (u_long*)_clutBuffer[slot], _bankOwner(slot));
 #endif
     }

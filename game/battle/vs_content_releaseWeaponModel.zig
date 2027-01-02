@@ -55,6 +55,7 @@ pub fn vs_content_releaseWeaponModel(index: c_int) callconv(.c) c_int {
         if (emptied) model_images.release(.weapon, model.texSlot, if (psx.getBits(model, "isWideTexture") != 0) 2 else 1);
     }
 
+    c.vs_main_releaseWeaponPalette(@as(c_int, model.clutSlotOffset)); // ROOD_PC: its palette image (main.c)
     psx.at(v.g.vs_battle_wepModels(), index).* = null;
     return 0;
 }

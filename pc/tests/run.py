@@ -1002,6 +1002,15 @@ def suites(args, mode="egl"):
         *([Suite("palette_spells_smoke", [PY, str(TESTS / "palette_spells_smoke.py"), "--card", str(args.save)], 300,
                  note="Mark Trap and effect 0 cast beside the gimmicks: their palettes never reach the gimmicks'; the colours after as before")]
           if args.save.exists() else []),
+        *([Suite("palette_weapons_smoke", [PY, str(TESTS / "palette_weapons_smoke.py"), "--card", str(args.save)], 600,
+                 note="each weapon model's palette an image of its own, with its actor's colours: swaps, a fight, a spell, an enemy gone, a state resumed, a rewind")]
+          if args.save.exists() else []),
+        *([Suite("palette_clears_smoke", [PY, str(TESTS / "palette_clears_smoke.py"), "--card", str(args.save)], 600,
+                 note="Game Over and Load, a soft reset and the credits from a room with gimmicks: the whole-space clears write into no placed palette")]
+          if args.save.exists() else []),
+        *([Suite("save_after_swap_smoke", [PY, str(TESTS / "save_after_swap_smoke.py"), "--card", str(args.save)], 600,
+                 note="a state saved after each weapon or shield change in the original equip menu, resumed and played")]
+          if args.save.exists() else []),
         *([Suite("palette_release_smoke", [PY, str(TESTS / "palette_release_smoke.py"), "--card", str(args.save)], 300,
                  note="render_stats palette_reads_released fires when a palette row is given up while drawn, and only then")]
           if args.save.exists() else []),

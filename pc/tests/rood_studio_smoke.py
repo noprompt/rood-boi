@@ -397,6 +397,12 @@ def run(out):
         ref, animation = live_models[kind, ident]
         code, log = studio(f"--{kind}", str(ident), "--reference", ref, "--expect-key", key, "--animation", str(max(animation, 0)), "--exact-pose", *(["--sets"] if kind == "character" else []))
         check(code == 0, f"{kind} {ident}: decode equal to the game's (polygons, page, CLUT, key {key}, the skeleton's chain)\n{log}")
+        # a weapon's CLUT word is where the game placed its palette image: its colours are compared instead, every weapon mesh of the dump (the model's own, an enemy's held)
+        weapons_drawn = log.count("weapon in slot") + (kind == "weapon")
+        compared = [line for line in log.splitlines() if "the weapon's colours (material" in line]
+        if weapons_drawn:
+            check(len(compared) == weapons_drawn and all(line.rstrip().endswith("equal") for line in compared),
+                  f"{kind} {ident}: each weapon drawn ({weapons_drawn}) has the colours of its material, as the game's palette image holds them ({compared})")
 
     for key_tuple, key in others.items():
         kind, ident, _, _ = key_tuple
@@ -411,8 +417,15 @@ def run(out):
         ref, animation = live_equipment[ident, hold, material]
         code, log = studio("--character", str(ident), "--hold", str(hold), "--hold-material", str(material), "--reference", ref, "--expect-key", key,
                            "--animation", str(max(animation, 0)), "--exact-pose", "--sets")
-        check(code == 0, f"character {ident} holding weapon {hold} (material {material}): the weapon's polygons, page and CLUT words and key, its pose exactly the game's "
-                         f"(read from its record), its placement from the hand matrix within the fixed-point chain's tolerance\n{log}")
+        check(code == 0 and "the weapon's colours (material" in log, f"character {ident} holding weapon {hold} (material {material}): the weapon's polygons, page word and key, its colours the game's palette image's, "
+                         f"its pose exactly the game's (read from its record), its placement from the hand matrix within the fixed-point chain's tolerance\n{log}")
+        # the colours are what is compared: the same dump against the file's colours for another material (another of its palettes) differs
+        PALETTE_OF = [0, 5, 6, 1, 0, 2, 3, 4, 6, 15, 16, 9, 10, 7, 12, 17]  # (rood_studio.c material_palette: 0..6 a weapon's)
+        wrong = next(m for m in range(16) if PALETTE_OF[m] <= 6 and PALETTE_OF[m] != (PALETTE_OF[material] if PALETTE_OF[material] <= 6 else 0))
+        code, log = studio("--character", str(ident), "--hold", str(hold), "--hold-material", str(wrong), "--reference", ref, "--expect-key", key,
+                           "--animation", str(max(animation, 0)), "--exact-pose", "--sets")
+        check(code != 0 and "colours (material" in log and "DIFFER" in log.split("colours (material", 1)[1].split("\n", 1)[0],
+              f"character {ident} holding weapon {hold}, decoded as material {wrong}: its colours differ from the game's image (material {material})\n{log}")
 
     for start, live in golems.items():
         for ok, message in golem_checks(studio, live):
