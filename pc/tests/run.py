@@ -1963,6 +1963,8 @@ def suites(args, mode="egl"):
                       "the glyph boxes; auto follows the device; rebinding changes the icon; 1x; settings")]
           if args.save.exists() else []),
         *input_cases(scale),
+        Suite("door_lighting_smoke", [PY, str(TESTS / "door_lighting_smoke.py"), "--card", str(args.save)], 600,
+              note="a door's fade-out keeps the room's own settings, baked light and lights to the black; the next room's from its fade-in's first image"),
         Suite("transition_fade_smoke", [PY, str(TESTS / "transition_fade_smoke.py"), "--card", str(args.save)], 600,
               note="door and cross-zone fades darken the lit picture monotonically to black and back (no unlit pop)"),
         Suite("title_fade_smoke", [PY, str(TESTS / "title_fade_smoke.py")]
@@ -2110,7 +2112,7 @@ CHECKPOINT_SUITES = {
     "fog_sim_smoke", "fog_volume_smoke", "particles_smoke", "save_point_glow_smoke", "emissive_smoke", "emissive_colour_map_smoke", "ui_ashley_smoke", "ui_ashley_stability_smoke",
     "ui_equip_smoke",
     "ui_system_smoke", "ui_abilities_smoke", "ui_items_smoke", "quick_sort_smoke", "ui_items_pickup_smoke", "menu0_levelled_smoke", "fast_travel_smoke", "fast_travel_shell_smoke", "save_safe_smoke", "save_anywhere_smoke", "autosave_smoke", "room_state_smoke", "post_smoke", "tonemap_ratio_smoke", "dof_smoke", "dof_subject_smoke", "dof_face_smoke", "dof_range_smoke", "dof_handover_smoke", "occlusion_smoke", "occlusion_soft_smoke", "see_through_walls_smoke", "see_player_smoke", "wall_pieces_smoke", "walls_classic_smoke",
-    "transition_fade_smoke", "title_fade_smoke", "new_game_hud_smoke", "ui_loot_smoke", "list_paging_smoke", "ui_workshop_smoke", "player_state_smoke", "save_state_keys_smoke", "snapshot_field_wait_smoke", "crafting_smoke", "crafting_screens_smoke", "window_mode_smoke",
+    "door_lighting_smoke", "transition_fade_smoke", "title_fade_smoke", "new_game_hud_smoke", "ui_loot_smoke", "list_paging_smoke", "ui_workshop_smoke", "player_state_smoke", "save_state_keys_smoke", "snapshot_field_wait_smoke", "crafting_smoke", "crafting_screens_smoke", "window_mode_smoke",
     "options_classic_smoke", "options_preview_all_smoke", "plugins_page_smoke", "options_confirm_smoke", "quit_smoke",
     "ui_map_smoke", "ui_manual_smoke", "hud_label_solid_smoke", "damage_numbers_smoke", "damage_present_smoke", "actor_word_present_smoke", "status_labels_smoke", "hud_marker_present_smoke", "emote_edge_smoke", "fade_hud_smoke", "window_present_smoke", "status_present_smoke", "gauge_native_present_smoke", "miss_stroke_smoke", "platform_shadow_smoke",
     "ui_ashley_backdrop_smoke", "ui_data_smoke", "data_menu_gutter_smoke", "ui_container_smoke", "interp_menu_2d_smoke",

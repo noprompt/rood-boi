@@ -6,7 +6,7 @@
  *             _renderBasicStats and the Ashley tab read it) and his actor
  *             (vs_actors_actorRecords[0]: position, facing, weaponDrawn); statuses as the
  *             Status screen lists them (ashley_bridge.c)
- *   room      the live room (vs_field_pendingDestinationDoor, else the saved one, as dev_state.c)
+ *   room      the live room (the one loaded: dev_state.c pc_room_here)
  *   flags     first person (_firstPersonViewEnabled), the field menu
  *             (weapon_slots.c), an event script (scene_submit.inc)
  * Pointers are followed only into guest RAM: during room changes and the
@@ -27,9 +27,9 @@ int pc_battle_event_running(void) __attribute__((weak));   /* scene_submit.inc *
 int pc_ui_ashley_statuses(vs_battle_actor2* a, pc_game_status* out, int max); /* ui/ashley_bridge.c */
 
 
+extern void pc_room_here(int* zone, int* room); /* dev_state.c */
 void pc_game_query_fill(pc_game_query* out)
 {
-    const _mpdRoomDoorSection_t* location;
     vs_battle_actor2* a = NULL;
     D_800F4538_t* actor;
     int i;
@@ -39,9 +39,7 @@ void pc_game_query_fill(pc_game_query* out)
     out->field = vs_battle_roomData.isLoaded == 1 && vs_battle_characterState != NULL;
     if (!out->field)
         return;
-    location = vs_field_pendingDestinationDoor.zndId ? &vs_field_pendingDestinationDoor : &vs_state_savedEntryDoor;
-    out->zone = location->zndId;
-    out->room = location->mpdId;
+    pc_room_here(&out->zone, &out->room);
     out->first_person = _firstPersonViewEnabled != 0;
     out->menu = pc_battle_field_menu_open();
     out->event = pc_battle_event_running && pc_battle_event_running();

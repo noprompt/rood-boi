@@ -11,9 +11,6 @@
 #include "../../pc/src/game/SLUS_010.40/main.h"
 
 extern int vs_main_startState;
-/* 146C.h: the room the player is in (the last door's destination). INITBTL
- * starts it from vs_state_savedEntryDoor, which then holds the saved location only: the
- * game copies the current room back into it when saving. */
 extern int sprintf(char*, const char*, ...);
 extern unsigned long strlen(const char*);
 extern char* strcat(char*, const char*);
@@ -21,6 +18,16 @@ extern long lrintf(float);
 
 #include "../../pc/src/game/BATTLE/BATTLE.PRG/ai_state.h"
 #include "dev_state.h"
+/* The room the picture shows: the one loaded (vs_field_finishRoomLoad sets it, in a door's black). The pending door names the next room
+ * from the moment Ashley steps into the door: what follows the room by it (the room's settings, lights, haze) changed to the next room's
+ * while this one was still fading out. Before the first room is loaded (INITBTL clears the zone context): the door it starts from, or the
+ * saved one. */
+void pc_room_here(int* zone, int* room)
+{
+    const _mpdRoomDoorSection_t* door = vs_field_pendingDestinationDoor.zndId ? &vs_field_pendingDestinationDoor : &vs_state_savedEntryDoor;
+    *zone = _zoneContext.zndId ? _zoneContext.zndId : door->zndId;
+    *room = _zoneContext.zndId ? _zoneContext.mapId : door->mpdId;
+}
 extern int pc_actor_subunit_offset(int index, int x, int y, int z, float out[3]) __attribute__((weak)); /* analog_move.c */
 static void drawn_past(int slot, int x, int y, int z, float out[3])
 {
@@ -45,9 +52,7 @@ void pc_dev_state(struct pc_dev_state* out)
             stats = candidate;
     }
     out->valid = 1;
-    const _mpdRoomDoorSection_t* location = vs_field_pendingDestinationDoor.zndId ? &vs_field_pendingDestinationDoor : &vs_state_savedEntryDoor;
-    out->zone = location->zndId;
-    out->room = location->mpdId;
+    pc_room_here(&out->zone, &out->room);
     out->start_state = vs_main_startState;
     out->music_id = vs_main_getCurrentMusicId();
     out->music_slot = vs_main_soundData.currentMusicSlot;
