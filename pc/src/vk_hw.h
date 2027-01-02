@@ -134,6 +134,7 @@ int vk_hw_token_samples(unsigned token);
 /* Viewport and scissor (native VRAM clip rectangle) for target draws;
  * returns 0 when the scissor is empty. */
 int vk_hw_viewport_scissor(const int* clip);
+int vk_hw_viewport_scissor_at(const int* clip, int ox, int oy);
 
 /* A moving instance (character, weapon, prop) of an object list for the
  * path tracer (vk_render.inc -> vk_rt.inc): its mesh's vertices (render.c's

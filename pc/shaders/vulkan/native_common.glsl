@@ -88,6 +88,8 @@ layout(std140, binding = 0) uniform Draw {
     // 960: an actor's twin image (render_instance.twin, S2): x its id (0 none: the page is read), y, z its first texel's u, v in the page,
     // w its width | height << 16 (texels). Only the texel fetch reads it (native_frag.glsl list_texel); every key stays the page's.
     ivec4 twin;
+    // 976: the rasteriser's grid, x y its steps to a native pixel (0: not snapped; native.geom emit places each corner on it)
+    vec4 raster_grid;
 } u;
 // Animated materials (render_list_uv_effects), entry 0 none: the UV offset
 // the game's effect writes this frame (offset.xy), its window (base u, v,

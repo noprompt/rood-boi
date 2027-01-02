@@ -452,7 +452,11 @@ static const vk_target* target_of(unsigned token)
     return token == VK_TOKEN_REPLAY || token == VK_TOKEN_OBJECT_REPLAY ? &vk_hw.replay : &vk_hw.live;
 }
 
-int vk_hw_viewport_scissor(const int* clip)
+int vk_hw_viewport_scissor(const int* clip) { return vk_hw_viewport_scissor_at(clip, 0, 0); }
+/* The viewport with its origin at native pixel (ox, oy): a draw whose positions are about its drawing area's origin (the native lists, whose
+ * area is one of the game's two display buffers) gives the same floats, so the same pixels, in either buffer; only the viewport moves, by
+ * whole pixels. The scissor is the clip, in the target's own pixels. */
+int vk_hw_viewport_scissor_at(const int* clip, int ox, int oy)
 {
     int x0 = clip[0] * vk_hw.scale_x, y0 = clip[1] * vk_hw.scale_y, x1 = (clip[0] + (clip[2] > 0 ? clip[2] : 0)) * vk_hw.scale_x,
         y1 = (clip[1] + (clip[3] > 0 ? clip[3] : 0)) * vk_hw.scale_y;
@@ -461,7 +465,7 @@ int vk_hw_viewport_scissor(const int* clip)
     if (x1 <= x0 || y1 <= y0)
         return 0;
     VkCommandBuffer cmd = vk_cmd();
-    VkViewport viewport = { 0, 0, (float)vk_hw.full_w, (float)vk_hw.full_h, 0, 1 };
+    VkViewport viewport = { (float)(ox * vk_hw.scale_x), (float)(oy * vk_hw.scale_y), (float)vk_hw.full_w, (float)vk_hw.full_h, 0, 1 };
     VkRect2D scissor = { { x0, y0 }, { (uint32_t)(x1 - x0), (uint32_t)(y1 - y0) } };
     vkCmdSetViewport(cmd, 0, 1, &viewport);
     vkCmdSetScissor(cmd, 0, 1, &scissor);

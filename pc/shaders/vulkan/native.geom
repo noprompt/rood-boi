@@ -53,8 +53,13 @@ void emit(int i) {
     vec3 q = p[i];
     // Vulkan clip depth: 0 at the near plane, w at the far plane (the
     // fragment stage writes the real depth).
-    gl_Position = vec4((u.projection.z * q.z + u.projection.x * q.x) / 512.0 - q.z,
-                       (u.projection.w * q.z + u.projection.y * q.y) / 256.0 - q.z,
+    // The corner on the rasteriser's grid (u.raster_grid): the divide and the viewport's float rounding stay far under half a step, so
+    // the corner lands on this step in every display buffer, and one state gives one picture.
+    vec2 at = vec2(u.projection.z * q.z + u.projection.x * q.x, u.projection.w * q.z + u.projection.y * q.y);
+    if (u.raster_grid.x > 0.0 && q.z > 0.0)
+        at = round(at / q.z * u.raster_grid.xy) / u.raster_grid.xy * q.z;
+    gl_Position = vec4(at.x / 512.0 - q.z,
+                       at.y / 256.0 - q.z,
                        u.clip_z.y * (q.z - u.clip_z.x) / (u.clip_z.y - u.clip_z.x), q.z);
     v_color_affine = v_color_persp = col[i] / 255.0;
     v_uv_affine = v_uv_persp = uv[i];

@@ -238,6 +238,10 @@ typedef struct {
     float rim[4];
     float fx[4]; /* [0] a classic blend's pipeline (0 B/2 + F/2, 1 B + F, 2 B - F, 3 B + F/4: native_frag.glsl fx_out) */
     int twin[4]; /* an actor's twin image (render_instance.twin, S2): [0] its id (0 none), [1] [2] its first texel's u, v in the page, [3] its width | height << 16 */
+    /* The rasteriser's grid: x, y its steps to a native pixel (the target's scale times 2^subPixelPrecisionBits; 0: not snapped). A corner is
+     * placed on it exactly (native.geom emit), so the float rounding of the divide and the viewport cannot move it to another step: the same
+     * polygon covers the same pixels, with the same attributes, wherever the viewport sits (the game's two display buffers). */
+    float raster_grid[4];
 } native_ubo;
 _Static_assert(offsetof(native_ubo, projection) == 48 && offsetof(native_ubo, rules) == 96
         && offsetof(native_ubo, split) == 144 && offsetof(native_ubo, objects) == 168
@@ -253,9 +257,9 @@ _Static_assert(offsetof(native_ubo, projection) == 48 && offsetof(native_ubo, ru
         && offsetof(native_ubo, detail) == 592 && offsetof(native_ubo, detail_distance) == 608 && offsetof(native_ubo, gain) == 624 && offsetof(native_ubo, composite_mode) == 640
         && offsetof(native_ubo, occl_style) == 656 && offsetof(native_ubo, occl_soft) == 672 && offsetof(native_ubo, see) == 688
         && offsetof(native_ubo, see_params) == 704 && offsetof(native_ubo, see_a) == 720 && offsetof(native_ubo, see_b) == 784
-        && offsetof(native_ubo, hole) == 848 && offsetof(native_ubo, hole_axis) == 864 && offsetof(native_ubo, hole_up) == 880
+        && offsetof(native_ubo, raster_grid) == 976 && offsetof(native_ubo, hole) == 848 && offsetof(native_ubo, hole_axis) == 864 && offsetof(native_ubo, hole_up) == 880
         && offsetof(native_ubo, hole_params) == 896 && offsetof(native_ubo, hole_look) == 912
-        && offsetof(native_ubo, rim) == 928 && offsetof(native_ubo, fx) == 944 && offsetof(native_ubo, twin) == 960 && sizeof(native_ubo) == 976,
+        && offsetof(native_ubo, rim) == 928 && offsetof(native_ubo, fx) == 944 && offsetof(native_ubo, twin) == 960 && sizeof(native_ubo) == 992,
     "native_ubo must match native_common.glsl's std140 layout");
 /* material_graph.cpp: the node material graphs' values table (absent: none). */
 extern const float* pc_material_graph_values(int* count) __attribute__((weak));
@@ -679,6 +683,12 @@ static const render_camera* vk_begin_draw(vk_draw_state* s, const draw_list* lis
     u->window = target->window;
     u->mask_set = target->mask_set;
     const render_camera* cam = list_projection(list, target, u->projection);
+    /* Positions about the drawing area's origin (the viewport is moved there: vk_hw_viewport_scissor_at): the same state gives the same
+     * picture in either of the game's display buffers (with the area's offset in the floats, a polygon edge or a texel boundary could fall
+     * on another pixel in the buffer at x 320 than in the one at 0, and a held picture differed from one frame to the next) */
+    u->projection[2] -= (float)target->ox, u->projection[3] -= (float)target->oy;
+    const float steps = (float)(1u << vk.properties.limits.subPixelPrecisionBits);
+    u->raster_grid[0] = (float)target->scale_x * steps, u->raster_grid[1] = (float)target->scale_y * steps;
     for (int a = 0; a < 3; a++) {
         for (int b = 0; b < 3; b++)
             u->cam_rows[a][b] = settings->vertex_snap ? (float)(a == b) : cam->rotation[a][b];
@@ -869,7 +879,7 @@ static int vk_draw_room_ordered(draw_list* list, const render_target* target)
     int interpolated = 0;
     /* A */
     vk_begin_rendering(surfaces);
-    if (!vk_hw_viewport_scissor(target->clip))
+    if (!vk_hw_viewport_scissor_at(target->clip, target->ox, target->oy))
         return list->count;
     VkCommandBuffer cmd = vk_cmd();
     if (x1 > x0 && y1 > y0)
@@ -879,7 +889,7 @@ static int vk_draw_room_ordered(draw_list* list, const render_target* target)
     vk_draw_instances(&s, list, target, cam, 0, &interpolated);
     /* B */
     vk_begin_rendering(frame);
-    vk_hw_viewport_scissor(target->clip);
+    vk_hw_viewport_scissor_at(target->clip, target->ox, target->oy);
     cmd = vk_cmd();
     if (x1 > x0 && y1 > y0)
         vkCmdClearAttachments(cmd, 1, &clear, 1, &rect);
@@ -893,7 +903,7 @@ static int vk_draw_room_ordered(draw_list* list, const render_target* target)
     pc_vk_hw_copy_depth(target->fbo, samples > 1 ? VK_TOKEN_MS_ROOM_KEY : VK_TOKEN_ROOM_KEY, x0, y0, x1, y1);
     /* C */
     vk_begin_rendering(frame);
-    vk_hw_viewport_scissor(target->clip);
+    vk_hw_viewport_scissor_at(target->clip, target->ox, target->oy);
     cmd = vk_cmd();
     s.ubo.surface_test = 0;
     s.ubo.room_order = 0;
@@ -926,7 +936,7 @@ static void vk_draw_soft(vk_draw_state* s, const draw_list* list, const render_t
     if (!a || !after || !before)
         return;
     vk_begin_rendering(a);
-    if (!vk_hw_viewport_scissor(target->clip))
+    if (!vk_hw_viewport_scissor_at(target->clip, target->ox, target->oy))
         return;
     VkCommandBuffer cmd = vk_cmd();
     int sx = target->scale_x, sy = target->scale_y;
@@ -977,7 +987,7 @@ static void vk_draw_region(vk_draw_state* s, const draw_list* list, const render
     if (!after || !vk_hw_layer(target->object_fbo, drawn, &layer))
         return;
     vk_begin_rendering(&layer);
-    if (!vk_hw_viewport_scissor(target->clip))
+    if (!vk_hw_viewport_scissor_at(target->clip, target->ox, target->oy))
         return;
     VkCommandBuffer cmd = vk_cmd();
     native_ubo saved = s->ubo;
@@ -1004,7 +1014,7 @@ static void vk_draw_region(vk_draw_state* s, const draw_list* list, const render
     const vk_attachments* o = hole ? vk_hw_attachments(target->object_fbo) : NULL;
     for (int step = 0; room && o && step < 2; step++) {
         vk_begin_rendering(step == 0 ? room : o);
-        if (!vk_hw_viewport_scissor(target->clip))
+        if (!vk_hw_viewport_scissor_at(target->clip, target->ox, target->oy))
             break;
         s->ubo.hole[0] = 4;
         vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, step == 0 ? vk_native_opaque[set] : vk_native_depth_only[set]);
@@ -1040,7 +1050,7 @@ static int vk_draw_list(uint32_t id, const render_target* target)
     if (!a)
         return -1;
     vk_begin_rendering(a);
-    if (!vk_hw_viewport_scissor(target->clip))
+    if (!vk_hw_viewport_scissor_at(target->clip, target->ox, target->oy))
         return list->count;
     VkCommandBuffer cmd = vk_cmd();
     if (!layered) {
@@ -1120,7 +1130,7 @@ static int vk_draw_list(uint32_t id, const render_target* target)
         const vk_image* surface = vk_hw_depth(target->surface_depth);
         if (frame && surface) {
             vk_begin_rendering(frame);
-            vk_hw_viewport_scissor(target->clip);
+            vk_hw_viewport_scissor_at(target->clip, target->ox, target->oy);
             cmd = vk_cmd();
             s.surface_depth = surface->view;
             s.ubo.depth_pass = 1;
@@ -1179,7 +1189,7 @@ static int vk_draw_translucent(uint32_t id, int first, int count, const render_t
         s.surface_before = s.room_key = s.room_only = vk_hw.ms_room.view; /* unused, but of the multisampled kind */
     const pc_blend_settings settings = pc_blend_get();
     int world_style = settings.style[0];
-    if (!vk_hw_viewport_scissor(target->clip))
+    if (!vk_hw_viewport_scissor_at(target->clip, target->ox, target->oy))
         return 0;
     VkCommandBuffer cmd = vk_cmd();
     s.surface_depth = surface->view;
@@ -1243,7 +1253,7 @@ static int vk_draw_translucent(uint32_t id, int first, int count, const render_t
                 cover[0] = x0, cover[1] = y0, cover[2] = x1 - x0, cover[3] = y1 - y0;
             vk_hw_linear_cover(cover); /* (the opaque texels of the run are drawn there too: as light) */
         }
-        if (!vk_hw_viewport_scissor(target->clip))
+        if (!vk_hw_viewport_scissor_at(target->clip, target->ox, target->oy))
             return drawn;
         vkCmdBindIndexBuffer(cmd, indices.buffer, indices.offset, VK_INDEX_TYPE_UINT32);
         s.ubo.add_gain = style == PC_BLEND_MODERN ? material.add_gain : 1.0f;
