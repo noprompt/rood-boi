@@ -89,7 +89,8 @@ pub fn vs_field_createGimmickInstance(arg0: ?*v.vs_battle_objectData) callconv(.
 
     const src = @as([*]u8, @ptrCast(v.g.vs_field_gimmickPaletteColors())) + @as(usize, psx.getBits(&s1.modelData.object.info, "actorId")) *% 32;
     c.vs_main_memcpy(@ptrCast(var_s0), @ptrCast(src), @sizeOf(v.D_800F4538_t2));
-    c.vs_main_loadClut(@ptrCast(var_s0), 0xD, @as(c_uint, s1.slot) *% 0x10, 0x10);
+    // ROOD_PC: the gimmick's palette is an image of its own (main.c vs_main_loadGimmickPalette), not row 237 at slot * 16.
+    c.vs_main_loadGimmickPalette(@ptrCast(var_s0), @as(c_int, s1.slot));
 
     s1.modelData.object.info.carrier = 0xFF;
     s1.parent = 0xFF;

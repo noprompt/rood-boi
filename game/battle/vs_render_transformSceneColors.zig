@@ -9,4 +9,6 @@ pub fn vs_render_transformSceneColors(arg0: c_int, arg1: c_int, arg2: c_short, a
     c.vs_main_transformClutSlot(arg0, arg1, 2, arg2, arg3, arg4);
     c.vs_render_requestModelTintTransform(arg0, arg1, 0, arg2, arg3, arg4);
     c.vs_main_transformClutSlot(arg0, arg1, 0xD, arg2, arg3, arg4);
+    // ROOD_PC: the gimmicks' palettes, kept by owner (main.c), fade with the scene as slot 13's did.
+    c.vs_main_transformGimmickPalettes(arg0, arg1, arg2, arg3, arg4);
 }

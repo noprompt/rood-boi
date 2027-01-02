@@ -37,6 +37,14 @@ extern int pc_image_home_at(int i, const char** name, int* x, int* y, int* w, in
 extern pc_image pc_image_alloc(const char* name, int w, int h, pc_image_kind kind, int depth, int hint_x, int hint_y);
 extern pc_image pc_image_alloc_near(const char* name, int w, int h, pc_image_kind kind, int depth, int hint_x, int hint_y, const short* places, int n);
 extern void pc_image_free(pc_image image);
+/* An owner's palette, w colours by h rows, placed where the table finds room (image_homes.h pc_image_palette_pool); drawn by its word,
+ * pc_image_palette_word. */
+extern pc_image pc_image_alloc_palette(const char* name, int w, int h);
+/* Whether a placed image's handle still names it (not freed since, nor given up with every placed image at the title). */
+extern int pc_image_live_handle(pc_image image);
+/* The placed palettes' guard (boot_sdk.c): a write, fill or copy into a placed palette in use by anyone but the image itself (`by`: the
+ * write's name, NULL for none) is an image fault naming both. */
+extern void pc_image_guard_write(int x, int y, int w, int h, const char* by);
 /* pc_image_alloc_at: the same, exactly at (x, y), for a loader whose draws name the place by its word (an effect's page: game/battle/
  * effect_images.zig): an image of the name retiring there, of the same size, kind and texel size, is kept; one retiring elsewhere is freed;
  * images of other names retiring where it goes are written over (the original's load wrote over pages it had given up). A place a live

@@ -21,8 +21,9 @@ void pc_image_name(int x, int y, int w, int h, const void* words, pc_image_kind 
  * and the renderer's texture memory, but not the game's own record of the space (boot_runtime.c). */
 void pc_vram_upload_held(int x, int y, int w, int h, const void* pixels, pc_image_kind kind, const char* name);
 
-/* The stream's writes (boot_runtime.c stream_event): an upload of w x h words, a fill, a copy from (sx, sy). `frame`: the stream's frame. */
-void pc_image_table_write(int x, int y, int w, int h, const void* words, unsigned frame);
+/* The stream's writes (boot_runtime.c stream_event): an upload of w x h words, a fill, a copy from (sx, sy). `frame`: the stream's frame.
+ * The write's name comes back (NULL: a write no call named), for the guard of the placed palettes (images.h pc_image_guard_write). */
+const char* pc_image_table_write(int x, int y, int w, int h, const void* words, unsigned frame);
 void pc_image_table_fill(int x, int y, int w, int h);
 void pc_image_table_copy(int sx, int sy, int x, int y, int w, int h);
 

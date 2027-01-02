@@ -582,6 +582,13 @@ void vs_main_memcpy(void* dest, void* src, u_int sz);
 void vs_main_nop9(int, int);
 void vs_main_nop10(int, int);
 void vs_main_loadClut(u_short const* img, u_int slot, u_int colorOffset, u_int count);
+/* ROOD_PC: the gimmicks' palettes by owner (main.c _gimmickPalettes): g's base palette, its pulse's colours, the CLUT word it draws
+ * with, given up with the gimmick, the scene's fade on them. */
+void vs_main_loadGimmickPalette(u_short const* img, int g);
+void vs_main_loadGimmickPulse(u_short const* img, int g, int count);
+int vs_main_gimmickPaletteWord(int g, int pulse);
+void vs_main_releaseGimmickPalettes(int g);
+void vs_main_transformGimmickPalettes(int mode, int duration, short rOffset, int gOffset, int bOffset);
 void vs_render_captureRoomBackgroundColors(void);
 void vs_main_commitClut(void);
 void vs_main_setClutState(int arg0);

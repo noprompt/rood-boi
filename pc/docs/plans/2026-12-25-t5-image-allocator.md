@@ -117,6 +117,34 @@ to be shared, and an owner with an image of its own has nothing to run into (a 9
 15 get theirs like any other). For each, the slice that gives the owners their images says whether any picture depended on the
 overlap, with a capture if one did.
 
+The owners' palette pool (image_homes.h `pc_image_palette_pool`) takes only words no other writer has. Every writer of columns 768 to 1023,
+rows 224 to 255, found two ways (2027-01-01):
+- the search: every `vs_main_loadClut`, `pc_palette_upload`, `image.upload` and `pc_surface_upload`, and the direct `pc_vram_transfer`
+  writers (the HUD, the classic records, the native models), none of which wrote these rows in the census;
+- a census of a run: RPC `images {on}` logged every write, fill and copy by word, and `images {table}` named them. The run went through the
+  save room, the field menu, the crates room (13/10), Mark Trap and effect 0 cast there, and fights in 28/6, 14/0 and 13/9 with enemies.
+  The title's picture (`title.background`, 544 x 512 at 480, 0) covers the rows too, but only at the title, where every placed image
+  has been given up.
+
+| Rows | Columns | Writer | When |
+|---|---|---|---|
+| 224-226 | all | room.palette (bank 0-2); the platform freeze at 226, 816-831 | a room's load; the freeze |
+| 227 | all | picture.palette (bank 3); the card screens' homes | a GIM picture, a menu background, a card screen |
+| 228-237 | 768-927 | actor.palette (bank 4-13: the actors' first rows, actor 9 at 237) | an actor's model parse, its appearance fade |
+| 228-237 | 928-1023 | the weapons' palettes (load_material_palette: model w at row 228 + w / 2, column 928 + (w & 1) x 48; a 96-colour one at an odd w runs into the next row's first 48) | a weapon's parse |
+| 238 | all | the tiled background (main.palette_row, slot 14) | scenes 0500 and 0502 |
+| 239 | 768 on (the data's count: 128 in the census) | INITBTL's SYSTEM.DAT palette (main.palette_row) | the battle's start |
+| 240 | all | interface.fixed_palettes (a pinned home) | the battle's start |
+| 240-244 | all | effects.palettes: (768, 240 + slot), 256 x (5 - slot); slot 0 for effect 0 only, 1 for every other effect | each effect's load (a spell, an item, a hit) |
+| 246-255 | 768-927 | the actors' second rows and palette pulses (row 246 + actor, up to 160 colours); the menus' preview model at 247 | an actor's parse, its pulse |
+| 245 | all | none | |
+| 246-255 | 928-1023 | none | |
+
+The pool is row 245 and the 96 columns past the actors' second rows: 16 + 6 x 10 = 76 CLUTs of 16. (The first pool, rows 244 and 245, had
+row 244 under every effect's palettes, and a spell cast beside the gimmicks wrote over 16 of theirs. Nothing said so until the guard
+below.) The guard (boot_sdk.c `pc_image_guard_write`, from boot_runtime.c `stream_event`) makes it an image fault, fatal in a test run
+and naming both sides, whenever anyone but the image itself writes, fills or copies into a placed palette that is in use.
+
 The order, each step landing alone:
 1. The check: a placed image that goes gives up its part of the palette rows (boot_sdk.c pc_image_gone, a record in the draws' order),
    and the renderer counts a draw that reads a colour given up before something writes it again (`render_stats palette_reads_released`;

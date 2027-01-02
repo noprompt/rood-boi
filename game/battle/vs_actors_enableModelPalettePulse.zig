@@ -32,12 +32,8 @@ pub fn vs_actors_enableModelPalettePulse(arg0: c_int, arg1: c_int, arg2: c_int) 
             );
         } else {
             const e = t0.?;
-            _ = c.vs_main_loadClut(
-                @ptrCast(&e.modelData.palette.reference),
-                0x1F,
-                psx.conv(c_uint, @as(c_int, e.slot) *% 0x10),
-                0x10,
-            );
+            // ROOD_PC: the gimmick's pulse palette is an image of its own (main.c vs_main_loadGimmickPulse), not row 255 at slot * 16.
+            c.vs_main_loadGimmickPulse(@ptrCast(&e.modelData.palette.reference), @as(c_int, e.slot), 0x10);
         }
     }
 

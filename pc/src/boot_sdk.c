@@ -178,21 +178,38 @@ extern void pc_hwc_image_drop(unsigned) __attribute__((weak));
 extern void pc_hwc_image_from_space(unsigned, int, int, int, int, int, int) __attribute__((weak));
 extern int pc_hwc_image_read(unsigned, int, int, int, int, unsigned short*) __attribute__((weak));
 extern void pc_hwc_palette_released(int, int, int) __attribute__((weak));
-/* A placed image gone (freed, or its retirement run out): the part of it in the palette rows (224-255 of the columns 768-1023) is given up, a
- * record in the order of the draws; the renderer counts a draw that reads those colours before something writes them again (render_stats
- * palette_reads_released). */
+/* A placed palette image gone (freed, or its retirement run out): its words are given up, a record in the order of the draws, wherever it
+ * lay; the renderer counts a draw that reads those colours before something writes them again (render_stats palette_reads_released). */
 static void pc_image_gone(int slot)
 {
-    int x0 = pc_image_live[slot].x < 768 ? 768 : pc_image_live[slot].x, x1 = pc_image_live[slot].x + pc_image_live[slot].w;
-    int y0 = pc_image_live[slot].y < 224 ? 224 : pc_image_live[slot].y, y1 = pc_image_live[slot].y + pc_image_live[slot].h;
-    if (x1 > 1024)
-        x1 = 1024;
-    if (y1 > 256)
-        y1 = 256;
-    if (!pc_hwc_palette_released || pc_image_live[slot].unplaced || pc_image_live[slot].w <= 0)
+    if (!pc_hwc_palette_released || pc_image_live[slot].unplaced || pc_image_live[slot].w <= 0 || pc_image_live[slot].kind != PC_IMAGE_PALETTE)
         return;
-    for (int y = y0; y < y1 && x0 < x1; ++y)
-        pc_hwc_palette_released(x0, y, x1 - x0);
+    for (int y = 0; y < pc_image_live[slot].h; ++y)
+        pc_hwc_palette_released(pc_image_live[slot].x, pc_image_live[slot].y + y, pc_image_live[slot].w);
+}
+static void pc_image_fail(const char* what, const char* name);
+/* The guard of the placed palettes: a write into a placed palette's words (in use, not retiring) by anyone but the image itself (its owner
+ * writes by handle, pc_image_write, under the image's name) is an image fault naming both: the image and the writer (the upload's name, a
+ * write no call named, a fill, a copy). boot_runtime.c stream_event calls it for every write, fill and copy into the texture space; it
+ * reads the table and changes nothing. */
+void pc_image_guard_write(int x, int y, int w, int h, const char* by)
+{
+    if (w <= 0 || h <= 0)
+        return;
+    for (int i = 0; i < PC_IMAGE_LIVE; ++i) {
+        if (!pc_image_live[i].live || pc_image_live[i].retiring || pc_image_live[i].kind != PC_IMAGE_PALETTE || pc_image_live[i].unplaced
+            || pc_image_live[i].w <= 0)
+            continue;
+        if (x >= pc_image_live[i].x + pc_image_live[i].w || pc_image_live[i].x >= x + w || y >= pc_image_live[i].y + pc_image_live[i].h
+            || pc_image_live[i].y >= y + h)
+            continue;
+        if (by && strcmp(by, pc_image_live[i].name) == 0)
+            continue;
+        char both[192];
+        pc_format(both, sizeof both, "%s (%d x %d at %d, %d) written by %s (%d x %d at %d, %d)", pc_image_live[i].name, pc_image_live[i].w,
+            pc_image_live[i].h, pc_image_live[i].x, pc_image_live[i].y, by ? by : "a write no call named", w, h, x, y);
+        pc_image_fail("a placed palette written by another", both);
+    }
 }
 static pc_image pc_image_host_handle(int slot) { return (int)((unsigned)pc_image_hosts[slot].generation << 16) | (PC_IMAGE_HOMES + PC_IMAGE_LIVE + slot + 1); }
 /* The host image `image` names (its slot), or -1: not a host image's handle, or one from before its image was given up. */
@@ -267,6 +284,13 @@ static const pc_image_home* pc_image_find(pc_image image, const char** why)
         return NULL;
     }
     return pc_image_slot_home(slot);
+}
+/* Whether `image` is a placed image still there (a handle from before its image was freed, or from before the title gave every placed
+ * image up, is not): a holder's check before it draws or writes with a handle it keeps across frames. */
+int pc_image_live_handle(pc_image image)
+{
+    const char* why;
+    return (image & 0xFFFF) > PC_IMAGE_HOMES && pc_image_find(image, &why) != NULL;
 }
 static const pc_image_home* pc_image_home_of(pc_image image)
 {
@@ -543,6 +567,33 @@ pc_image pc_image_alloc_near(const char* name, int w, int h, pc_image_kind kind,
         pc_image_fail(why, named);
     }
     return image;
+}
+/* An owner's palette (w colours by h rows), placed by the table: the first free place in the palette pool (image_homes.h
+ * pc_image_palette_pool), a CLUT's 16 words apart. An image of the name retiring, of the same size, is kept where it is. */
+pc_image pc_image_alloc_palette(const char* name, int w, int h)
+{
+    const char* why = NULL;
+    int slot = name ? pc_image_live_slot(name) : -1;
+    if (slot >= 0 && pc_image_live[slot].retiring && pc_image_live[slot].w == w && pc_image_live[slot].h == h
+        && pc_image_live[slot].kind == PC_IMAGE_PALETTE) {
+        pc_image_live[slot].retiring = 0; /* (asked for again before its retirement ran out: kept, where it is) */
+        return pc_image_slot_handle(slot);
+    }
+    if (slot >= 0 && pc_image_live[slot].retiring)
+        pc_image_gone(slot), pc_image_live[slot].live = 0, pc_image_live[slot].retiring = 0;
+    for (size_t k = 0; k < sizeof pc_image_palette_pool / sizeof pc_image_palette_pool[0]; ++k) {
+        const pc_image_home* area = &pc_image_palette_pool[k];
+        for (int y = area->y; y + h <= area->y + area->h; ++y)
+            for (int x = area->x; x + w <= area->x + area->w; x += 16) {
+                pc_image image = pc_image_place(name, w, h, PC_IMAGE_PALETTE, 0, x, y, &why);
+                if (image)
+                    return image;
+            }
+    }
+    char named[96];
+    pc_format(named, sizeof named, "%s (%d x %d)", name ? name : "(none)", w, h);
+    pc_image_fail("no free place for a palette in the pool", named);
+    return 0;
 }
 pc_image pc_image_alloc(const char* name, int w, int h, pc_image_kind kind, int depth, int hint_x, int hint_y)
 {

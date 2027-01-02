@@ -7990,6 +7990,28 @@ extern float pc_option_peek_level(void) __attribute__((weak));
 extern int vs_main_saveGameClearData;
 extern int _inGame;
 extern u_short _clutBuffer[14][256];
+/* ROOD_PC: the palettes kept by owner (pc/docs/plans/2026-12-25-t5-image-allocator.md "The palette rows by owner"): game state, in
+ * states and the state hash, a named record for each owner, no allocation. The gimmicks': their colours and their fade state (as a bank
+ * slot's, which slot 13 was: the scene's fades reach them, vs_render_transformSceneColors), each gimmick's 16 colours at g * 16, its base
+ * palette and its pulse's an image of its own (made with the gimmick, given up with it: vs_main_loadGimmickPalette,
+ * vs_main_releaseGimmickPalettes); the pending gimmicks' colours go to their images at the next commit. */
+enum { PALETTE_GIMMICKS = 14, PALETTE_GIMMICK_COUNT = 16 };
+static struct {
+    _clutSlot fade;
+    u_short colours[256];
+    u_short pending; /* a bit a gimmick */
+    int base[PALETTE_GIMMICK_COUNT], pulse[PALETTE_GIMMICK_COUNT]; /* pc_image handles (images.h), 0 none */
+} _gimmickPalettes;
+/* A fade's record by slot: a bank slot (0-13), or the gimmicks' (PALETTE_GIMMICKS). */
+#define _PAL_SLOT(s) (*((s) == PALETTE_GIMMICKS ? &_gimmickPalettes.fade : &_clutState.slots[(s)]))
+#define _PAL_COLOURS(s) ((s) == PALETTE_GIMMICKS ? _gimmickPalettes.colours : _clutBuffer[(s)])
+static void _palettePending(int slot)
+{
+    if (slot == PALETTE_GIMMICKS)
+        _gimmickPalettes.pending = 0xFFFF;
+    else
+        _clutState.uploadPending |= 1u << slot;
+}
 extern int vs_audio_nextSfxChannelGroup1;
 extern int vs_audio_nextSfxChannelGroup7E;
 extern int vs_audio_nextSfxChannelGroup180;
@@ -10802,7 +10824,7 @@ static void _loadClutTransition(int duration, int slot, u_short* sourceClut)
         u_short g = (sourceClut[i] & 0x3E0) >> 5;
         u_short b = (sourceClut[i] & 0x7C00) >> 10;
 
-        struct ColorInfo* colors = _clutState.slots[slot].colorInfo;
+        struct ColorInfo* colors = _PAL_SLOT(slot).colorInfo;
 
         if (duration != 0) {
             colors[i].rindex = (r - colors[i].r) + 31;
@@ -10812,18 +10834,18 @@ static void _loadClutTransition(int duration, int slot, u_short* sourceClut)
             colors[i].r = r;
             colors[i].g = g;
             colors[i].b = b;
-            _clutBuffer[slot][i] = r + (g << 5) + (b << 10) + (colors[i].a << 15);
+            _PAL_COLOURS(slot)[i] = r + (g << 5) + (b << 10) + (colors[i].a << 15);
         }
     }
 
     if (duration != 0) {
-        struct clutAnimState_t* state = &_clutState.slots[slot].animState;
+        struct clutAnimState_t* state = &_PAL_SLOT(slot).animState;
         state->active = 1;
         state->frame = 0;
         state->tick = 0;
         state->speed = duration;
     } else {
-        _clutState.slots[slot].animState.active = 0;
+        _PAL_SLOT(slot).animState.active = 0;
     }
 }
 
@@ -10892,7 +10914,7 @@ static void _transformClutSlot(
     int i;
     int gOffsetU = (u_short)gOffset;
     int bOffsetU = (u_short)bOffset;
-    struct ColorInfo* colors = _clutState.slots[slot].colorInfo;
+    struct ColorInfo* colors = _PAL_SLOT(slot).colorInfo;
 
 #ifdef ROOD_PC
     if ((unsigned)slot < 3) {
@@ -10900,7 +10922,7 @@ static void _transformClutSlot(
         roomRestoreSlots &= ~bit;
         roomDimSlots = mode == 13 ? roomDimSlots | bit : roomDimSlots & ~bit;
         if (mode == 8 && duration && vs_field_isInteractionPaused
-            && _clutState.slots[slot].animState.transitionMode == 13)
+            && _PAL_SLOT(slot).animState.transitionMode == 13)
             roomRestoreSlots |= bit;
     }
 #endif
@@ -10910,7 +10932,7 @@ static void _transformClutSlot(
         int r;
         int g;
         int b;
-        short baseEntry = _clutState.slots[slot].clutBase[i];
+        short baseEntry = _PAL_SLOT(slot).clutBase[i];
 
         if ((colors[i].r + colors[i].g + colors[i].b + colors[i].a) != 0) {
             switch (mode) {
@@ -10981,7 +11003,7 @@ static void _transformClutSlot(
                 b = (baseEntry & 0x7C00) >> 10;
                 break;
             case 11:
-                _clutState.slots[slot].animState.transitionMode = 0;
+                _PAL_SLOT(slot).animState.transitionMode = 0;
                 return;
             case 12: {
                 int tmp = 0x1F;
@@ -11044,7 +11066,7 @@ static void _transformClutSlot(
                 colors[i].b = b;
                 colors[i].r = r;
                 colors[i].g = g;
-                _clutBuffer[slot][i] = r + (g << 5) + (b << 10) + (colors[i].a << 15);
+                _PAL_COLOURS(slot)[i] = r + (g << 5) + (b << 10) + (colors[i].a << 15);
             }
         } else {
             colors[i].bindex = 31;
@@ -11053,7 +11075,7 @@ static void _transformClutSlot(
         }
     }
     if (duration != 0) {
-        struct clutAnimState_t* p = &_clutState.slots[slot].animState;
+        struct clutAnimState_t* p = &_PAL_SLOT(slot).animState;
         p->active = 1;
         p->frame = 0;
         p->tick = 0;
@@ -11065,8 +11087,8 @@ static void _transformClutSlot(
             p->transitionTargetB = bOffsetU;
         }
     } else {
-        _clutState.slots[slot].animState.active = 0;
-        _clutState.uploadPending |= 1u << slot;
+        _PAL_SLOT(slot).animState.active = 0;
+        _palettePending(slot);
     }
 }
 
@@ -11663,25 +11685,25 @@ void vs_render_updateClutTransitions(void)
     struct ColorInfo* index;
     int c;
 
-    for (i = 0; i < 14; ++i) {
-        if (_clutState.slots[i].animState.active == 0) {
+    for (i = 0; i <= PALETTE_GIMMICKS; ++i) { /* (the bank's slots, then the gimmicks') */
+        if (_PAL_SLOT(i).animState.active == 0) {
             continue;
         }
-        if (++_clutState.slots[i].animState.tick
-            >= (_clutState.slots[i].animState.speed / 8)) {
+        if (++_PAL_SLOT(i).animState.tick
+            >= (_PAL_SLOT(i).animState.speed / 8)) {
 
-            _clutState.slots[i].animState.tick = 0;
-            _clutState.uploadPending |= 1u << i; /* (this slot's colours step) */
+            _PAL_SLOT(i).animState.tick = 0;
+            _palettePending(i); /* (this slot's colours step) */
 #ifdef ROOD_PC
-            if (i < 3 && (_clutState.slots[i].animState.transitionMode == 13
-                    || (_clutState.slots[i].animState.transitionMode == 8 && (roomRestoreSlots & (1u << i)))))
+            if (i < 3 && (_PAL_SLOT(i).animState.transitionMode == 13
+                    || (_PAL_SLOT(i).animState.transitionMode == 8 && (roomRestoreSlots & (1u << i)))))
                 roomDimUpload = 1;
 #endif
 
-            if (_clutState.slots[i].animState.speed >= 8) {
+            if (_PAL_SLOT(i).animState.speed >= 8) {
                 var_t5 = 1;
-                c = _clutState.slots[i].animState.frame;
-                index = _clutState.slots[i].colorInfo;
+                c = _PAL_SLOT(i).animState.frame;
+                index = _PAL_SLOT(i).colorInfo;
                 for (j = 0; j < 256; ++j) {
                     if ((index[j].r + index[j].g + index[j].b) == 0) {
                         continue;
@@ -11695,12 +11717,12 @@ void vs_render_updateClutTransitions(void)
                     index[j].g = g;
                     index[j].b = b;
                     index[j].r = r;
-                    _clutBuffer[i][j] = r + (g << 5) + (b << 10) + (index[j].a << 15);
+                    _PAL_COLOURS(i)[j] = r + (g << 5) + (b << 10) + (index[j].a << 15);
                 }
-            } else if (_clutState.slots[i].animState.speed >= 4) {
+            } else if (_PAL_SLOT(i).animState.speed >= 4) {
                 var_t5 = 2;
-                c = _clutState.slots[i].animState.frame;
-                index = _clutState.slots[i].colorInfo;
+                c = _PAL_SLOT(i).animState.frame;
+                index = _PAL_SLOT(i).colorInfo;
                 for (j = 0; j < 256; ++j) {
                     if ((index[j].r + index[j].g + index[j].b) == 0) {
                         continue;
@@ -11714,12 +11736,12 @@ void vs_render_updateClutTransitions(void)
                     index[j].r = r;
                     index[j].g = g;
                     index[j].b = b;
-                    _clutBuffer[i][j] = r + (g << 5) + (b << 10) + (index[j].a << 15);
+                    _PAL_COLOURS(i)[j] = r + (g << 5) + (b << 10) + (index[j].a << 15);
                 }
-            } else if (_clutState.slots[i].animState.speed >= 2) {
+            } else if (_PAL_SLOT(i).animState.speed >= 2) {
                 var_t5 = 4;
-                c = _clutState.slots[i].animState.frame;
-                index = _clutState.slots[i].colorInfo;
+                c = _PAL_SLOT(i).animState.frame;
+                index = _PAL_SLOT(i).colorInfo;
                 for (j = 0; j < 256; ++j) {
                     if ((index[j].r + index[j].g + index[j].b) == 0) {
                         continue;
@@ -11733,12 +11755,12 @@ void vs_render_updateClutTransitions(void)
                     index[j].r = r;
                     index[j].g = g;
                     index[j].b = b;
-                    _clutBuffer[i][j] = r + (g << 5) + (b << 10) + (index[j].a << 15);
+                    _PAL_COLOURS(i)[j] = r + (g << 5) + (b << 10) + (index[j].a << 15);
                 }
             } else {
                 var_t5 = 8;
-                c = _clutState.slots[i].animState.frame;
-                index = _clutState.slots[i].colorInfo;
+                c = _PAL_SLOT(i).animState.frame;
+                index = _PAL_SLOT(i).colorInfo;
                 for (j = 0; j < 256; ++j) {
                     if ((index[j].r + index[j].g + index[j].b) == 0) {
                         continue;
@@ -11752,28 +11774,28 @@ void vs_render_updateClutTransitions(void)
                     index[j].r = r;
                     index[j].g = g;
                     index[j].b = b;
-                    _clutBuffer[i][j] = r + (g << 5) + (b << 10) + (index[j].a << 15);
+                    _PAL_COLOURS(i)[j] = r + (g << 5) + (b << 10) + (index[j].a << 15);
                 }
             }
-            if (++_clutState.slots[i].animState.frame >= (16 / var_t5)) {
-                if (_clutState.slots[i].animState.transitionMode == 9) {
-                    _transformClutSlot(4, _clutState.slots[i].animState.speed, i,
-                        _clutState.slots[i].animState.transitionTargetR / 2,
-                        _clutState.slots[i].animState.transitionTargetG / 2,
-                        _clutState.slots[i].animState.transitionTargetB / 2);
-                    _clutState.slots[i].animState.transitionMode = 10;
-                } else if (_clutState.slots[i].animState.transitionMode == 10) {
-                    _transformClutSlot(9, _clutState.slots[i].animState.speed, i,
-                        _clutState.slots[i].animState.transitionTargetR,
-                        _clutState.slots[i].animState.transitionTargetG,
-                        _clutState.slots[i].animState.transitionTargetB);
-                    _clutState.slots[i].animState.transitionMode = 9;
-                } else if (_clutState.slots[i].animState.transitionMode == 14) {
+            if (++_PAL_SLOT(i).animState.frame >= (16 / var_t5)) {
+                if (_PAL_SLOT(i).animState.transitionMode == 9) {
+                    _transformClutSlot(4, _PAL_SLOT(i).animState.speed, i,
+                        _PAL_SLOT(i).animState.transitionTargetR / 2,
+                        _PAL_SLOT(i).animState.transitionTargetG / 2,
+                        _PAL_SLOT(i).animState.transitionTargetB / 2);
+                    _PAL_SLOT(i).animState.transitionMode = 10;
+                } else if (_PAL_SLOT(i).animState.transitionMode == 10) {
+                    _transformClutSlot(9, _PAL_SLOT(i).animState.speed, i,
+                        _PAL_SLOT(i).animState.transitionTargetR,
+                        _PAL_SLOT(i).animState.transitionTargetG,
+                        _PAL_SLOT(i).animState.transitionTargetB);
+                    _PAL_SLOT(i).animState.transitionMode = 9;
+                } else if (_PAL_SLOT(i).animState.transitionMode == 14) {
                     _transformClutSlot(
-                        15, _clutState.slots[i].animState.speed, i, 0, 0, 0);
-                    _clutState.slots[i].animState.transitionMode = 15;
+                        15, _PAL_SLOT(i).animState.speed, i, 0, 0, 0);
+                    _PAL_SLOT(i).animState.transitionMode = 15;
                 } else {
-                    _clutState.slots[i].animState.active = 0;
+                    _PAL_SLOT(i).animState.active = 0;
                 }
             }
         }
@@ -11782,6 +11804,82 @@ void vs_render_updateClutTransitions(void)
 
 static void vs_render_stopClutTransition(int arg0) { _clutState.slots[arg0].animState.active = 0; }
 
+/* ROOD_PC: the gimmicks' palettes by owner (the store above). Gimmick g's base palette (16 colours), as vs_main_loadClut of slot 13 at
+ * g * 16 did: into the fade record (a fade running on the gimmicks stops, as the slot's did), its images made if it has none. */
+extern int pc_image_alloc_palette(const char* name, int w, int h);
+extern void pc_image_write(int image, int x, int y, int w, int h, const void* words);
+extern unsigned short pc_image_palette_word(int image, int x, int y);
+extern void pc_image_release_named(const char* name);
+static void _gimmickPaletteName(char* out, int size, int g, int pulse) { pc_format(out, size, pulse ? "palette.gimmick.%d.pulse" : "palette.gimmick.%d", g); }
+extern int pc_image_live_handle(int image);
+/* Gimmick g's base or pulse image, 0 when it has none (never made, given up, or every placed image given up at the title). */
+static int _gimmickImage(int g, int pulse)
+{
+    int* held = pulse ? &_gimmickPalettes.pulse[g] : &_gimmickPalettes.base[g];
+    if (*held && !pc_image_live_handle(*held))
+        *held = 0;
+    return *held;
+}
+void vs_main_loadGimmickPalette(u_short const* img, int g)
+{
+    if ((unsigned)g >= PALETTE_GIMMICK_COUNT)
+        return;
+    char name[32];
+    if (!_gimmickImage(g, 0))
+        _gimmickPaletteName(name, sizeof name, g, 0), _gimmickPalettes.base[g] = pc_image_alloc_palette(name, 16, 1);
+    if (!_gimmickImage(g, 1))
+        _gimmickPaletteName(name, sizeof name, g, 1), _gimmickPalettes.pulse[g] = pc_image_alloc_palette(name, 16, 1);
+    if (_gimmickPalettes.fade.locked != 0)
+        return;
+    _gimmickPalettes.fade.animState.active = 0;
+    for (int i = 0; i < 16; ++i) {
+        u_short px = img[i];
+        struct ColorInfo* dst = &_gimmickPalettes.fade.colorInfo[g * 16 + i];
+        _gimmickPalettes.colours[g * 16 + i] = px;
+        _gimmickPalettes.fade.clutBase[g * 16 + i] = px;
+        dst->r = (px & 0x1F), dst->g = ((px & 0x3E0) >> 5), dst->b = ((px & 0x7C00) >> 10), dst->a = ((px & 0x8000) >> 15);
+    }
+    _gimmickPalettes.pending |= 1u << g;
+}
+/* Gimmick g's pulse colours (count of its 16), as vs_main_loadClut of slot 31 at g * 16 did: straight into its pulse image. */
+void vs_main_loadGimmickPulse(u_short const* img, int g, int count)
+{
+    if ((unsigned)g >= PALETTE_GIMMICK_COUNT || !_gimmickImage(g, 1) || count <= 0)
+        return;
+    pc_image_write(_gimmickPalettes.pulse[g], 0, 0, count > 16 ? 16 : count, 1, img);
+}
+/* The CLUT word gimmick g draws with: its base palette's, or its pulse's (none: an image fault, fatal in a test run). */
+int vs_main_gimmickPaletteWord(int g, int pulse)
+{
+    int image = (unsigned)g < PALETTE_GIMMICK_COUNT ? _gimmickImage(g, pulse) : 0;
+    if (!image) {
+        extern void pc_image_fault(const char* what, const char* name);
+        char name[32];
+        _gimmickPaletteName(name, sizeof name, g, pulse);
+        pc_image_fault("a gimmick drawn with no palette image of its own", name);
+        return 0;
+    }
+    return pc_image_palette_word(image, 0, 0);
+}
+/* Gimmick g given up: its images too (freed after the game's retirement frames, as the draws already made may still read them). */
+void vs_main_releaseGimmickPalettes(int g)
+{
+    if ((unsigned)g >= PALETTE_GIMMICK_COUNT)
+        return;
+    char name[32];
+    if (_gimmickImage(g, 0))
+        _gimmickPaletteName(name, sizeof name, g, 0), pc_image_release_named(name);
+    if (_gimmickImage(g, 1))
+        _gimmickPaletteName(name, sizeof name, g, 1), pc_image_release_named(name);
+    _gimmickPalettes.base[g] = _gimmickPalettes.pulse[g] = 0;
+    _gimmickPalettes.pending &= ~(1u << g);
+}
+/* The scene's fade on the gimmicks' palettes (vs_render_transformSceneColors: with the room's slots, as slot 13 was). */
+void vs_main_transformGimmickPalettes(int mode, int duration, short rOffset, int gOffset, int bOffset)
+{
+    if (_clutState.active != 0)
+        _transformClutSlot(mode, duration, PALETTE_GIMMICKS, rOffset, gOffset, bOffset);
+}
 void vs_main_loadClut(u_short const* img, u_int slot, u_int colorOffset, u_int count)
 {
     RECT rect;
@@ -11953,7 +12051,13 @@ void vs_main_commitClut(void)
     RECT rect;
 #ifdef ROOD_PC
     if (bankRestored)
-        _clutState.uploadPending |= 0x3FFF, bankRestored = 0;
+        _clutState.uploadPending |= 0x3FFF, _gimmickPalettes.pending = 0xFFFF, bankRestored = 0;
+    for (int g = 0; g < PALETTE_GIMMICK_COUNT && _gimmickPalettes.pending; ++g)
+        if (_gimmickPalettes.pending & (1u << g)) {
+            _gimmickPalettes.pending &= ~(1u << g);
+            if (_gimmickImage(g, 0))
+                pc_image_write(_gimmickPalettes.base[g], 0, 0, 16, 1, &_gimmickPalettes.colours[g * 16]);
+        }
 #endif
 #ifdef ROOD_PC
     float level = pc_option_peek_level ? pc_option_peek_level() : 0.0f;
@@ -12014,6 +12118,8 @@ void vs_main_clutInit(void)
 
 #ifdef ROOD_PC
     roomRestoreSlots = 0;
+    _gimmickPalettes.fade.locked = 0, _gimmickPalettes.fade.animState.active = 0, _gimmickPalettes.fade.animState.transitionMode = 0;
+    _gimmickPalettes.pending = 0xFFFF; /* (as slot 13: the gimmicks kept across the load) */
 #endif
     _clutState.bgAnimActive = 0;
     _clutState.bgTransitionMode = 0;

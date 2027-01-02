@@ -522,16 +522,27 @@ int pc_images_json(char* out, int size, int on, int reset, int from, int limit)
     }
     return n + snprintf(out + n, (size_t)(size - n), "]}");
 }
+extern void pc_image_guard_write(int x, int y, int w, int h, const char* by) __attribute__((weak)); /* boot_sdk.c (the engine library's) */
+static int stream_held __attribute__((section(".data.rood_host"))); /* (a held write in progress: pc_vram_upload_held) */
 static void stream_event(int kind, int x, int y, int w, int h, const void* payload, size_t bytes)
 {
     if (images.on && kind != 6 && kind != 2)
         image_note(kind, x, y, w, h, payload, bytes);
-    if (kind == 1) /* the image table: who owns what the write fills (image_table.h) */
-        pc_image_table_write(x, y, w, h, payload, stream.frames);
-    else if (kind == 3 || kind == 4)
+    /* the image table: who owns what the write fills (image_table.h); and the placed palettes' guard: none written but by itself
+     * (boot_sdk.c pc_image_guard_write; not a held write, which the renderer puts back when the studio lets the game go) */
+    if (kind == 1) {
+        const char* by = pc_image_table_write(x, y, w, h, payload, stream.frames);
+        if (!stream_held && pc_image_guard_write)
+            pc_image_guard_write(x, y, w, h, by);
+    } else if (kind == 3 || kind == 4) {
         pc_image_table_fill(x, y, w, h);
-    else if (kind == 5)
+        if (pc_image_guard_write)
+            pc_image_guard_write(x, y, w, h, "a fill");
+    } else if (kind == 5) {
         pc_image_table_copy(((const int*)payload)[0], ((const int*)payload)[1], x, y, w, h);
+        if (pc_image_guard_write)
+            pc_image_guard_write(x, y, w, h, "a copy");
+    }
     int head[7] = { kind, x, y, w, h, (int)stream.draws, (int)bytes };
     if (kind != 6) { /* (a fence, kind 6, is a read-back the renderer made for a read: it is counted and logged, not part of what the game wrote; the digest is of the writes, so two builds that write alike have one digest whatever they read back) */
         stream_mix(head, sizeof head);
@@ -817,7 +828,9 @@ void pc_vram_upload_held(int x, int y, int w, int h, const void* pixels, pc_imag
     if (w <= 0 || h <= 0)
         return;
     pc_image_name(x, y, w, h, pixels, kind, name);
+    stream_held = 1;
     stream_event(1, x, y, w, h, pixels, (size_t)w * (size_t)h * 2);
+    stream_held = 0;
     pc_hwc_vram_upload(x, y, w, h, pixels, PC_UPLOAD_TEXTURE);
 }
 /* A read of an area no primitive draws into (a CLUT row, a menu strip the game uploaded): the texture memory holds it exactly, so the target is not read. */

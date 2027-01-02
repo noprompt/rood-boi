@@ -85,4 +85,17 @@ static const pc_image_home pc_image_shared[] __attribute__((section(".data.rood_
     { "help.palettes", PC_IMAGE_PALETTE, 0, 768, 496, 256, 16 },
 };
 
+/* Where the image table places the owners' palettes (pc/docs/plans/2026-12-25-t5-image-allocator.md "The palette rows by owner";
+ * boot_sdk.c pc_image_alloc_palette): the first free place in these areas, a CLUT's 16 words apart. The owner asks by name and size and
+ * draws with the word its image gives (pc_image_palette_word): nothing depends on where the image lies. The areas are words no other
+ * writer has, by the plan's table of every writer of the palette rows (the search and a census of a run: spells, menus, fights); no
+ * other writer may write there while an owner's palette is placed (boot_sdk.c pc_image_guard_write: an image fault naming both). Each
+ * slice that moves owners out of the PS1's rows gives the words it frees.
+ * Room: 16 + 6 x 10 = 76 CLUTs of 16. Held now: the gimmicks', 16 gimmicks x (base + pulse) = 32 at most at once; a name given up and
+ * asked for again before its retirement ran out keeps its place (pc_image_alloc_palette), so a room's reload needs no second set. */
+static const pc_image_home pc_image_palette_pool[] __attribute__((section(".data.rood_host_names"))) = {
+    { "palette.pool", PC_IMAGE_PALETTE, 0, 768, 245, 256, 1 }, /* (row 245: no writer; the effects' palettes end at 244, the actors' second rows start at 246) */
+    { "palette.pool", PC_IMAGE_PALETTE, 0, 928, 246, 96, 10 }, /* (rows 246-255 past the actors' 160 colours; the weapons' columns are rows 228-237) */
+};
+
 #endif

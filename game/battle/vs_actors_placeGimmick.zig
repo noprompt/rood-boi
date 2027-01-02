@@ -167,11 +167,9 @@ pub fn vs_actors_placeGimmick(object: ?*v.D_800F45E0_t, camera: ?*v.MATRIX) call
         defer if (place) |put| put(null);
         if (accepted or rejected != null) {
             const tpage: u16 = @intCast(sprite_item.texturePageKey(0, 0, 0x40, 0x100));
-            const palette_x = (@as(c_int, obj.slot) << 4) +% 0x300;
-            const clut = if (obj.palettePulse.pulse.kind != 0 or ((psx.bitsAt(c_uint, &obj._bits_unk8_0, 0).* >> 8) & 0xF) >= 6)
-                sprite_item.paletteKey(palette_x, 0xFF)
-            else
-                sprite_item.paletteKey(palette_x, 0xED);
+            // ROOD_PC: the gimmick's palettes are images of its own (main.c): the word its pulse's or its base palette's image gives.
+            const pulsing = obj.palettePulse.pulse.kind != 0 or ((psx.bitsAt(c_uint, &obj._bits_unk8_0, 0).* >> 8) & 0xF) >= 6;
+            const clut: u16 = @intCast(c.vs_main_gimmickPaletteWord(@as(c_int, obj.slot), @intFromBool(pulsing)));
             const flags: c_uint = psx.bitsAt(c_uint, &obj._bits_unk8_0, 0).*;
             var value = false;
             if ((((flags >> 8) & 0xF) -% 4) < 5) {

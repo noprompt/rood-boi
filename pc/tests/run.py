@@ -993,6 +993,15 @@ def suites(args, mode="egl"):
         *([Suite("image_table_smoke", [PY, str(TESTS / "image_table_smoke.py"), "--card", str(args.save)], 600,
                  note="T5 slice 2: every write into the texture space is named where the game made it (title, save room, field menu, a fight: 0 unnamed)")]
           if args.save.exists() else []),
+        *([Suite("palette_owners_smoke", [PY, str(TESTS / "palette_owners_smoke.py"), "--card", str(args.save)], 600,
+                 note="each gimmick's palettes are images of its own, made and given up with it; none read after; a state resumed alike")]
+          if args.save.exists() else []),
+        *([Suite("palette_fades_smoke", [PY, str(TESTS / "palette_fades_smoke.py"), "--card", str(args.save)], 300,
+                 note="the scene's fades (4, 8, the pulse 9/10, 14/15) on the gimmicks' palettes end on the colours their rule gives; each image holds what was committed")]
+          if args.save.exists() else []),
+        *([Suite("palette_spells_smoke", [PY, str(TESTS / "palette_spells_smoke.py"), "--card", str(args.save)], 300,
+                 note="Mark Trap and effect 0 cast beside the gimmicks: their palettes never reach the gimmicks'; the colours after as before")]
+          if args.save.exists() else []),
         *([Suite("palette_release_smoke", [PY, str(TESTS / "palette_release_smoke.py"), "--card", str(args.save)], 300,
                  note="render_stats palette_reads_released fires when a palette row is given up while drawn, and only then")]
           if args.save.exists() else []),

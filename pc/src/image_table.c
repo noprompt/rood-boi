@@ -74,10 +74,11 @@ static void overwrite(int x, int y, int w, int h)
     table.count = kept;
 }
 
-void pc_image_table_write(int x, int y, int w, int h, const void* words, unsigned frame)
+const char* pc_image_table_write(int x, int y, int w, int h, const void* words, unsigned frame)
 {
+    static char writer[NAME_MAX];
     if (w <= 0 || h <= 0)
-        return;
+        return NULL;
     unsigned long long id = pc_image_content_id(words, (size_t)w * (size_t)h * 2);
     pending* named = NULL;
     for (unsigned k = 0; k < PENDING_MAX && k < table.pend_head; k++) { /* (the newest name first: a rectangle named again names its next write) */
@@ -114,8 +115,11 @@ void pc_image_table_write(int x, int y, int w, int h, const void* words, unsigne
         e->kind = named ? named->kind : 0;
         snprintf(e->name, sizeof e->name, "%s", named ? named->name : "");
     }
-    if (named)
-        named->name[0] = 0; /* (taken) */
+    if (!named)
+        return NULL;
+    snprintf(writer, sizeof writer, "%s", named->name);
+    named->name[0] = 0; /* (taken) */
+    return writer;
 }
 
 void pc_image_table_fill(int x, int y, int w, int h)

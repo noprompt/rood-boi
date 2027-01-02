@@ -97,7 +97,7 @@ pub fn vs_actors_updatePalettePulse(actor_in: ?*v.D_800F4538_t, object: [*c]u8, 
     // The CLUT source is the colour table just written (object or actor).
     const img: [*c]const u16 = @ptrCast(@alignCast(dst));
     if (actor == null) {
-        c.vs_main_loadClut(img, 31, psx.conv(c_uint, @as(c_int, model.slot) *% 16), psx.conv(c_uint, count));
+        c.vs_main_loadGimmickPulse(img, @as(c_int, model.slot), count); // ROOD_PC: its pulse image (main.c), not row 255
     } else {
         c.vs_main_loadClut(img, psx.conv(c_uint, @as(c_int, model.slot) +% 22), 0, psx.conv(c_uint, count));
     }

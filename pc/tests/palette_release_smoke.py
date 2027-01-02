@@ -7,7 +7,8 @@ pc_image_gone, gpu_hw.c palette_released): made to fire on purpose, so a run whe
 In the save room (the card's newest save), through RPC `images {place, unplace}`:
 
 - nothing given up: the count does not move over 60 vsyncs;
-- an image placed over a palette row no draw reads (row 244) and freed: the count does not move (a release alone is not a read);
+- images placed over rows no draw reads as palettes (row 244; row 300, outside the rows the PS1 kept for palettes: the count covers the whole
+  space) and freed: the count does not move (a release alone is not a read);
 - an image placed over the room's first palette row (row 224, the room's polygons read it every frame) and freed: the count moves, and
   keeps moving while the row is drawn;
 - the row written again (an image placed there with the colours the row held, read before): the count stops moving.
@@ -66,8 +67,9 @@ def main():
         check(reads() == before, f"nothing given up: no read counted ({before} then {reads()})")
 
         release("test.unread_palette", 244)
+        release("test.unread_far", 300)
         game.run(60)
-        check(reads() == before, f"a row no draw reads given up: no read counted ({before} then {reads()})")
+        check(reads() == before, f"rows no draw reads given up (244, 300): no read counted ({before} then {reads()})")
 
         colours = release("test.room_palette", 224)
         game.run(30)

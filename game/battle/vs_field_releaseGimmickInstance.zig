@@ -40,6 +40,7 @@ pub fn vs_field_releaseGimmickInstance(arg0: c_int) callconv(.c) c_int {
     }
 
     c.vs_battle_aiRemoveAiTileOccupant(@ptrCast(temp));
+    c.vs_main_releaseGimmickPalettes(arg0); // ROOD_PC: its palettes' images go with it (main.c)
     psx.at(v.g.vs_field_gimmickInstances(), arg0).* = null;
     return 0;
 }

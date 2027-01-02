@@ -1251,28 +1251,29 @@ static int texture_rect_matches(int x, int y, int w, int h, const uint16_t* pixe
     return 1;
 }
 
-/* The palette rows' columns their owner gave up (boot_sdk.c pc_image_gone, through hw_cmd.h pc_hwc_palette_released): 1 per colour until
- * something writes it again. A draw that reads a palette with a colour given up is counted (render_stats palette_reads_released): it reads
- * what no owner holds. */
-static uint8_t palette_released[32][256];
-static int palette_released_count; /* (colours marked: none, the check costs nothing) */
+/* The colours their owner gave up, anywhere in the space (a palette image freed: boot_sdk.c pc_image_gone, through hw_cmd.h
+ * pc_hwc_palette_released): a bit a word until something writes it again. A draw that reads a palette with a colour given up is counted
+ * (render_stats palette_reads_released): it reads what no owner holds. */
+static uint8_t palette_released[512][1024 / 8];
+static int palette_released_count; /* (words marked: none, the check costs nothing) */
 static unsigned long long tex_stat_palette_reads_released;
+#define RELEASED(x, y) (palette_released[(y)][(x) >> 3] >> ((x) & 7) & 1)
 void pc_hw_palette_released(int x, int y, int w)
 {
-    if (y < 224 || y > 255)
+    if (y < 0 || y > 511)
         return;
-    for (int i = x < 768 ? 768 : x; i < x + w && i < 1024; ++i)
-        if (!palette_released[y - 224][i - 768])
-            palette_released[y - 224][i - 768] = 1, ++palette_released_count;
+    for (int i = x < 0 ? 0 : x; i < x + w && i < 1024; ++i)
+        if (!RELEASED(i, y))
+            palette_released[y][i >> 3] |= (uint8_t)(1u << (i & 7)), ++palette_released_count;
 }
 static void palette_released_written(int x, int y, int w, int h)
 {
-    if (!palette_released_count || x + w <= 768 || y + h <= 224 || y > 255)
+    if (!palette_released_count)
         return;
-    for (int row = y < 224 ? 224 : y; row < y + h && row < 256; ++row)
-        for (int i = x < 768 ? 768 : x; i < x + w && i < 1024; ++i)
-            if (palette_released[row - 224][i - 768])
-                palette_released[row - 224][i - 768] = 0, --palette_released_count;
+    for (int row = y < 0 ? 0 : y; row < y + h && row < 512; ++row)
+        for (int i = x < 0 ? 0 : x; i < x + w && i < 1024; ++i)
+            if (RELEASED(i, row))
+                palette_released[row][i >> 3] &= (uint8_t) ~(1u << (i & 7)), --palette_released_count;
 }
 static void palette_released_clear(void) { memset(palette_released, 0, sizeof palette_released), palette_released_count = 0; }
 /* (a draw's palette, by its handle (tex_provider.c pc_tex_palette_handle: the word in the low 15 bits, bit 16 its 256 colours): whether any of its
@@ -1282,14 +1283,13 @@ static void palette_released_read(pc_tex_handle palette)
     if (!palette_released_count || !palette.id)
         return;
     int x = (int)(palette.id & 63) * 16, y = (int)(palette.id >> 6 & 511), n = palette.id >> 16 & 1 ? 256 : 16;
-    if (y < 224 || y > 255 || x + n <= 768)
-        return;
-    for (int i = x < 768 ? 768 : x; i < x + n && i < 1024; ++i)
-        if (palette_released[y - 224][i - 768]) {
+    for (int i = x; i < x + n && i < 1024; ++i)
+        if (RELEASED(i, y)) {
             ++tex_stat_palette_reads_released;
             return;
         }
 }
+#undef RELEASED
 unsigned long long pc_hw_palette_reads_released(void) { return tex_stat_palette_reads_released; }
 static void texture_put(int x, int y, int w, int h, const uint16_t* pixels)
 {

@@ -1768,7 +1768,7 @@ static const struct rpc_method {
     const char* name;
     void (*host)(int peer, const char* id, const char* params); /* NULL: cut */
 } rpc_methods[] = {
-    CUT("action"), CUT("actor_body"), CUT("actor_rim"), CUT("actors"), CUT("anim_trace"), CUT("asset_spans"), CUT("battle_state"), CUT("battle_targets"), CUT("bubbles"),
+    CUT("action"), CUT("actor_body"), CUT("actor_effect"), CUT("actor_rim"), CUT("actors"), CUT("anim_trace"), CUT("asset_spans"), CUT("battle_state"), CUT("battle_targets"), CUT("bubbles"),
     CUT("button_prompts"), CUT("button_roles"), CUT("camera_eye"), CUT("camera_options"), CUT("camera_stick"), CUT("card"),
     CUT("chest"), CUT("classic"), CUT("combine_preview"), CUT("container"), CUT("cutscene"), CUT("data"), CUT("device_lose"),
     CUT("digest"), CUT("draw_state"), CUT("editor_camera"), CUT("editor_command"), CUT("editor_handles"), CUT("editor_input"),
@@ -1785,7 +1785,7 @@ static const struct rpc_method {
     CUT("prefabs"), CUT("present_dump"), CUT("present_dump_scene"), CUT("present_stats"), CUT("prims"), CUT("probe_gi"),
     CUT("quit"), CUT("record"), CUT("redraw"), CUT("release"), CUT("reload"), CUT("render_stats"),
     CUT("render_thread"), CUT("replay"), CUT("resident"), CUT("restart"), CUT("room_effect"), CUT("room_goto"), CUT("room_groups"), CUT("rooms"),
-    CUT("room_settings"), CUT("rumble"), CUT("save_picture_view"), CUT("save_safe"), CUT("scene"), CUT("scene_dump"), CUT("screenshot"),
+    CUT("room_settings"), CUT("rumble"), CUT("save_picture_view"), CUT("save_safe"), CUT("scene"), CUT("scene_colours"), CUT("scene_dump"), CUT("screenshot"),
     CUT("see_player"), CUT("settings"), CUT("setup"), CUT("sfx"), CUT("shaders"), CUT("skip_charging"), CUT("sky"), CUT("snapshot"),
     CUT("spawn_enemy"), CUT("spu"), CUT("spu_banks"), CUT("spu_sample_dump"), CUT("state"), CUT("state_flag"), CUT("status"),
     CUT("step"), CUT("stream"), CUT("studio"), CUT("symbol_info"), HOST("symbols", symbols_method), CUT("system"),
@@ -6689,6 +6689,44 @@ static void handle_method(int peer, const char* request)
             vs_battle_setStateFlag((short)flag, (char)value);
         snprintf(result, sizeof result, "{\"id\":%lld,\"value\":%d}", flag,
             (unsigned char)vs_battle_getStateFlag((short)flag));
+        reply(peer, id, result);
+    } else if (!strcmp(method, "actor_effect")) {
+        /* {effect, actor}: effect `effect` (0-255) started as a room script's "play an actor effect" starts it (vs_event_commandPlayActorEffect:
+         * vs_effects_startScriptedActorEffect, on the live actors other than `actor`), for tests of what an effect loads (its palettes). */
+        extern void vs_effects_startScriptedActorEffect(int, int) __attribute__((weak));
+        long long effect, actor;
+        if (!vs_effects_startScriptedActorEffect) {
+            fail(peer, id, -32000, "actor_effect needs the battle build");
+            return;
+        }
+        if (!params || !number_value(member(params, "effect"), &effect) || !number_value(member(params, "actor"), &actor) || effect < 0
+            || effect > 255 || actor < 0 || actor > 15) {
+            fail(peer, id, -32602, "actor_effect needs effect (0-255) and actor (0-15)");
+            return;
+        }
+        vs_effects_startScriptedActorEffect((int)effect, (int)actor);
+        snprintf(result, sizeof result, "{\"effect\":%lld,\"actor\":%lld}", effect, actor);
+        reply(peer, id, result);
+    } else if (!strcmp(method, "scene_colours")) {
+        /* {mode, duration, r, g, b}: the scene's colour transform as a spell's colour track or a room script's opcode 0x70
+         * start it (vs_render_transformSceneColors: the room's palettes, the models' tint, the gimmicks'), for tests of the
+         * fades: 4 a timed fade by the offsets, 9 the pulsing pair (9/10), 14 a fade that ends restored (14/15), 8 the restore. */
+        extern void vs_render_transformSceneColors(int, int, short, short, short) __attribute__((weak));
+        long long mode, duration, r = 0, g = 0, b = 0;
+        if (!vs_render_transformSceneColors) {
+            fail(peer, id, -32000, "scene_colours needs the battle build");
+            return;
+        }
+        if (!params || !number_value(member(params, "mode"), &mode) || !number_value(member(params, "duration"), &duration)
+            || mode < 0 || mode > 15 || duration < 0 || duration > 255) {
+            fail(peer, id, -32602, "scene_colours needs mode (0-15) and duration (0-255)");
+            return;
+        }
+        number_value(member(params, "r"), &r);
+        number_value(member(params, "g"), &g);
+        number_value(member(params, "b"), &b);
+        vs_render_transformSceneColors((int)mode, (int)duration, (short)r, (short)g, (short)b);
+        snprintf(result, sizeof result, "{\"mode\":%lld,\"duration\":%lld}", mode, duration);
         reply(peer, id, result);
     } else if (!strcmp(method, "field")) {
         field_method(peer, id, params, result, sizeof result);

@@ -255,7 +255,7 @@ pub fn vs_actors_updateActorAppearanceTransition(arg0: ?*v.D_800F45E0_t) callcon
             },
             .block38 => {
                 const shown = &var_s5.?.modelData.palette;
-                c.vs_main_loadClut(&shown.current, 0x1F, @as(c_uint, var_s5.?.slot) *% 0x10, 0x10);
+                c.vs_main_loadGimmickPulse(&shown.current, @as(c_int, var_s5.?.slot), 0x10); // ROOD_PC: its pulse image (main.c)
                 st = .tail;
             },
             .block60 => {
