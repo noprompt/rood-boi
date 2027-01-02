@@ -473,6 +473,10 @@ def suites(args, mode="egl"):
               note="every way the game ends with the renderer thread on (quit, exit(), SIGTERM/SIGINT/SIGHUP, a fatal signal): ends at once, thread stopped where the process tears down, no hang"),
         Suite("stack_selftest_smoke", [PY, str(TESTS / "stack_selftest_smoke.py")], 180,
               note="the present-thread stack switch (context code) runs and returns"),
+        *([Suite("paused_redraw_smoke", [PY, str(TESTS / "paused_redraw_smoke.py"), "--card", str(args.save)], 600,
+                 note="a paused (or unfocused) game's redraws, however many, move nothing: a walk's and a held warp's images on a simulated 144 Hz "
+                      "display are the same after any pause, the paused picture still and between its neighbours")]
+          if args.save.exists() else []),
         Suite("present_pacing_smoke", [PY, str(TESTS / "present_pacing_smoke.py")], 600,
               note="present_pacing display/classic: phase-locked images per field at 60/90/140 Hz and VRR"),
         Suite("vsync_row_smoke", [PY, str(TESTS / "vsync_row_smoke.py")], 300,

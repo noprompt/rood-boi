@@ -2,10 +2,12 @@
 // same state renders, whatever its reverbs had processed before (the histories are cleared only when something was processed since: SPUCore::Reset, the reverbs' dirty flags).
 #include <algorithm>
 #include <cassert>
+#include <cstddef>
 #include <cstdlib>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <new>
 #include <vector>
 #include "PsyX_SPUCore.h"
 #include "PsyX/PsyX_public.h"
@@ -21,8 +23,49 @@ static void drive(SPUCore& spu, std::vector<double>& out, int frames)
     spu.RenderFramesDouble(out.data(), frames);
 }
 
+// The same sounds in cores that lie in memory used before for different things are the same state, byte for byte: what lies in the gaps between a
+// structure's members is no part of it.
+static void same_bytes()
+{
+    alignas(SPUCore) static uint8_t memory[2][sizeof(SPUCore)];
+    std::vector<uint8_t> state[2];
+    for (int i = 0; i < 2; i++) {
+        memset(memory[i], i ? 0x5a : 0xc3, sizeof memory[i]);
+        SPUCore* spu = new (memory[i]) SPUCore;
+        spu->Reset();
+        spu->InitMalloc(8, 0x1000);
+        spu->Malloc(0x100);
+        spu->SaveState(state[i]);
+        spu->~SPUCore();
+    }
+    assert(state[0] == state[1]);
+}
+
+// A voice's borrowed samples are an address of the process that saved the state: a state holding one is loaded without it, and never saved with one.
+static void no_address()
+{
+    static SPUCore spu;
+    spu.Reset();
+    std::vector<uint8_t> state, again;
+    spu.SaveState(state);
+    const size_t at = 2 * sizeof(uint32_t) + SPUCore::RamSize() + offsetof(SPUVoiceState, ovrPcm);
+    const uintptr_t elsewhere = 0x10;
+    const uint32_t count = 1000;
+    std::vector<uint8_t> foreign = state;
+    memcpy(&foreign[at], &elsewhere, sizeof elsewhere);
+    memcpy(&foreign[at + offsetof(SPUVoiceState, ovrCount) - offsetof(SPUVoiceState, ovrPcm)], &count, sizeof count);
+    assert(spu.LoadState(foreign.data(), foreign.size()));
+    spu.SaveState(again);
+    for (size_t i = 0; i < sizeof elsewhere; i++)
+        assert(!again[at + i]);
+    std::vector<double> out;
+    drive(spu, out, 1000);
+}
+
 int main()
 {
+    same_bytes();
+    no_address();
     for (int mode = 0; mode < 3; mode++) {
         for (int preset : { SPU_REV_MODE_STUDIO_C, SPU_REV_MODE_HALL }) {
             static SPUCore a, b;

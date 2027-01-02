@@ -2099,7 +2099,15 @@ namespace
 template <typename T> void put(std::vector<uint8_t>& out, const T& value)
 {
     static_assert(std::is_trivially_copyable<T>::value, "save states copy plain data");
-    const uint8_t* p = reinterpret_cast<const uint8_t*>(&value);
+    T plain;
+    memcpy(&plain, &value, sizeof(T));
+    // The gaps between a structure's members hold whatever lay in that memory before: zero, so equal states are equal bytes.
+#if defined(__has_builtin)
+#if __has_builtin(__builtin_clear_padding)
+    __builtin_clear_padding(&plain);
+#endif
+#endif
+    const uint8_t* p = reinterpret_cast<const uint8_t*>(&plain);
     out.insert(out.end(), p, p + sizeof(T));
 }
 struct Reader
@@ -2136,13 +2144,14 @@ void SPUCore::SaveState(std::vector<uint8_t>& out) const
     put(out, kStateMagic);
     static_assert(alignof(SampleOverrides) == alignof(SPUCore), "legacy SPU state alignment");
     put(out, static_cast<uint32_t>(sizeof(*this) - sizeof(m_sampleOverrides)));
-    put(out, m_ram);
+    out.insert(out.end(), m_ram, m_ram + sizeof m_ram);
     for (int i = 0; i < kNumVoices; ++i)
     {
         SPUVoiceState voice;
         memcpy(&voice, &m_voices[i], sizeof voice);
         if (m_sampleOverrides.voices[i].fingerprint)
             memset(voice.blockSamples, 0, sizeof voice.blockSamples);
+        voice.ovrPcm = nullptr; // an address of this process (LoadState)
         put(out, voice);
     }
 #define PUT_FIELD(f) put(out, f);
@@ -2179,6 +2188,8 @@ bool SPUCore::LoadState(const uint8_t* data, size_t size)
     Reset(false); // the alternative renderers' histories restart (the sound RAM and the voices are read from the state)
     if (!in.get(m_ram) || !in.get(m_voices))
         return false;
+    for (SPUVoiceState& v : m_voices)
+        v.ovrPcm = nullptr; // borrowed samples of the process that saved it: the voice goes on with its own ADPCM
 #define GET_FIELD(f) if (!in.get(f)) return false;
     SPU_STATE_FIELDS(GET_FIELD)
 #undef GET_FIELD
