@@ -4,6 +4,7 @@
 #include "vk_core.h"
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_vulkan.h>
+#include <pthread.h>
 #ifdef __linux__
 #include <dirent.h>
 #include <unistd.h>
@@ -15,6 +16,7 @@
 #include "platform.h"
 #include "vk_shaders_digest.h"
 #include "frame_cost.h" /* ROOD_PERF: fence waits */
+#include "game_clock.h"
 #include "render_thread.h" /* read-backs run on the renderer thread */
 
 #define VK_DEFINE(name) PFN_##name name;
@@ -251,6 +253,41 @@ static VKAPI_ATTR void VKAPI_CALL track_destroy_pipeline(VkDevice device, VkPipe
 }
 extern int pc_engine_reload_request(void) __attribute__((weak)); /* engine_host.c (--engine-library) */
 static void hot_install(void); /* shader hot reload, below */
+static pthread_mutex_t show_lock = PTHREAD_MUTEX_INITIALIZER;
+static PFN_vkQueueSubmit queue_submit;
+static PFN_vkQueueWaitIdle queue_wait_idle;
+static PFN_vkDeviceWaitIdle device_wait_idle;
+void vk_show_lock(void) { pthread_mutex_lock(&show_lock); }
+void vk_show_unlock(void) { pthread_mutex_unlock(&show_lock); }
+static VKAPI_ATTR VkResult VKAPI_CALL shared_queue_submit(VkQueue queue, uint32_t count, const VkSubmitInfo* infos, VkFence fence)
+{
+    vk_show_lock();
+    VkResult result = queue_submit(queue, count, infos, fence);
+    vk_show_unlock();
+    return result;
+}
+static VKAPI_ATTR VkResult VKAPI_CALL shared_queue_wait_idle(VkQueue queue)
+{
+    vk_show_lock();
+    VkResult result = queue_wait_idle(queue);
+    vk_show_unlock();
+    return result;
+}
+static VKAPI_ATTR VkResult VKAPI_CALL shared_device_wait_idle(VkDevice device)
+{
+    vk_show_lock();
+    VkResult result = device_wait_idle(device);
+    vk_show_unlock();
+    return result;
+}
+VkResult vk_show_submit(const VkSubmitInfo* info, VkFence fence) { return queue_submit(vk.show_queue, 1, info, fence); }
+static void share_install(void)
+{
+    device_wait_idle = vkDeviceWaitIdle, vkDeviceWaitIdle = shared_device_wait_idle;
+    queue_submit = vkQueueSubmit, queue_wait_idle = vkQueueWaitIdle;
+    if (vk.show_queue == vk.queue)
+        vkQueueSubmit = shared_queue_submit, vkQueueWaitIdle = shared_queue_wait_idle;
+}
 /* After the device's entry points are loaded: hand out the tracking ones. */
 static void track_install(void)
 {
@@ -308,9 +345,13 @@ typedef struct {
     vk_buffer buffer;
     VkDeviceSize used;
 } arena_chunk;
+enum { CMDS = 8 }; /* submissions a frame, at most */
 static struct {
     VkCommandPool pool;
-    VkCommandBuffer cmd;
+    VkCommandBuffer cmd;           /* the one recorded now, of: */
+    VkCommandBuffer cmds[CMDS];
+    int cmd_at;
+    long long gone_on;             /* when the first of them was submitted, before the frame's end (vk_go_on) */
     VkFence fence;
     uint64_t submitted_ns; /* ROOD_PERF: when it was submitted (wait_slot's "in flight") */
     int submitted; /* the fence signals when this slot's commands finish (0: never submitted, or failed) */
@@ -322,6 +363,7 @@ static struct {
     int callback_count, callback_capacity;
 } frames[VK_FRAMES];
 static int recording;
+static long long recording_since;
 static int rendering;
 /* ROOD_PERF: GPU time per frame from timestamps at the start and the end of
  * each frame's commands (read when the frame's slot comes round). */
@@ -931,15 +973,16 @@ int vk_core_init(const char* const* instance_extensions, uint32_t extension_coun
         enable[enable_count++] = VK_KHR_RAY_QUERY_EXTENSION_NAME;
         enable[enable_count++] = VK_KHR_DEFERRED_HOST_OPERATIONS_EXTENSION_NAME;
     }
-    float priority = 1.0f;
+    const float priority[2] = { 0.5f, 1.0f }; /* (a finished picture's copy goes before the next one's drawing) */
+    const uint32_t queues = families[vk.queue_family].queueCount > 1 ? 2 : 1;
     VkDeviceQueueGlobalPriorityCreateInfoKHR queue_priority = {
         .sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_GLOBAL_PRIORITY_CREATE_INFO_KHR,
         .globalPriority = VK_QUEUE_GLOBAL_PRIORITY_LOW_KHR };
     VkDeviceQueueCreateInfo queue = { .sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO,
         .pNext = low_priority ? &queue_priority : NULL,
         .queueFamilyIndex = vk.queue_family,
-        .queueCount = 1,
-        .pQueuePriorities = &priority };
+        .queueCount = queues,
+        .pQueuePriorities = priority };
     VkDeviceCreateInfo device = { .sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,
         .pNext = &on,
         .queueCreateInfoCount = 1,
@@ -979,6 +1022,8 @@ int vk_core_init(const char* const* instance_extensions, uint32_t extension_coun
     if (!vkCmdPushDescriptorSetKHR)
         return 0;
     vkGetDeviceQueue(vk.device, vk.queue_family, 0, &vk.queue);
+    vkGetDeviceQueue(vk.device, vk.queue_family, queues - 1, &vk.show_queue);
+    share_install();
     pipeline_cache_init();
     if (ray_query) {
         VkPhysicalDeviceAccelerationStructurePropertiesKHR as_properties = {
@@ -1025,9 +1070,10 @@ int vk_core_init(const char* const* instance_extensions, uint32_t extension_coun
         VkCommandBufferAllocateInfo alloc = { .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO,
             .commandPool = frames[i].pool,
             .level = VK_COMMAND_BUFFER_LEVEL_PRIMARY,
-            .commandBufferCount = 1 };
-        if (!vk_check(vkAllocateCommandBuffers(vk.device, &alloc, &frames[i].cmd), "vkAllocateCommandBuffers"))
+            .commandBufferCount = CMDS };
+        if (!vk_check(vkAllocateCommandBuffers(vk.device, &alloc, frames[i].cmds), "vkAllocateCommandBuffers"))
             return 0;
+        frames[i].cmd = frames[i].cmds[0];
         VkFenceCreateInfo fence = { .sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO, .flags = VK_FENCE_CREATE_SIGNALED_BIT };
         if (!vk_check(vkCreateFence(vk.device, &fence, NULL, &frames[i].fence), "vkCreateFence"))
             return 0;
@@ -1515,7 +1561,7 @@ VkCommandBuffer vk_cmd(void)
         uint64_t begun = pc_cost_begin();
         vkBeginCommandBuffer(f->cmd, &begin);
         pc_cost_end(PC_COST_POOL, begun);
-        recording = 1;
+        recording = 1, recording_since = pc_clock_now();
         if (perf < 0) {
             perf = getenv("ROOD_PERF") != NULL;
             VkQueryPoolCreateInfo info = { .sType = VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO,
@@ -1695,6 +1741,25 @@ static void submit(VkSemaphore wait, VkPipelineStageFlags wait_stage, VkSemaphor
     }
     ++vk.serial;
 }
+long long vk_gone_on(void) { return frames[vk.frame].gone_on; }
+void vk_go_on(long long least_ns)
+{
+    typeof(frames[0])* f = &frames[vk.frame];
+    if (!recording || vk.lost || f->cmd_at == CMDS - 1 || pc_clock_now() - recording_since < least_ns)
+        return;
+    vk_end_rendering();
+    vkEndCommandBuffer(f->cmd);
+    recording = 0;
+    const VkSubmitInfo info = { .sType = VK_STRUCTURE_TYPE_SUBMIT_INFO, .commandBufferCount = 1, .pCommandBuffers = &f->cmd };
+    const VkResult result = vkQueueSubmit(vk.queue, 1, &info, VK_NULL_HANDLE); /* (the fence of the frame's last one is signalled after all of them) */
+    if (result == VK_ERROR_DEVICE_LOST)
+        vk_device_lost("vkQueueSubmit");
+    else if (result != VK_SUCCESS)
+        fprintf(stderr, "[vk] vkQueueSubmit failed (%d): a part of a frame dropped\n", (int)result);
+    if (!f->gone_on)
+        f->gone_on = pc_clock_now();
+    f->cmd = f->cmds[++f->cmd_at];
+}
 int pc_vk_device_lost(void) { return vk.lost; } /* RPC status */
 void vk_device_lost(const char* where)
 {
@@ -1704,6 +1769,8 @@ void vk_device_lost(const char* where)
     fprintf(stderr,
         "[vk] device lost (%s): rendering stops, the game goes on (restart it to render again)\n", where);
 }
+static long long waited_ns; /* (the renderer's thread) */
+long long pc_vk_waited(void) { return waited_ns; }
 /* The slot's last frame is finished (or will never be): its command pool,
  * arena and deferred objects can be reused. Never fatal: a lost device (or a
  * frame still not done after 30 s, a hung GPU) is noted (vk.lost) and the
@@ -1715,9 +1782,11 @@ static void wait_slot(int slot, const char* why)
     if (f->submitted && !vk.lost) {
         VkResult result;
         int waited = 0;
+        const long long from = pc_clock_now();
         while ((result = vkWaitForFences(vk.device, 1, &f->fence, VK_TRUE, 10ull * 1000 * 1000 * 1000)) == VK_TIMEOUT
             && (waited += 10) < 30)
             fprintf(stderr, "[vk] frame fence: still waiting after %d s\n", waited);
+        waited_ns += pc_clock_now() - from;
         if (result != VK_SUCCESS) {
             fprintf(stderr, "[vk] frame fence wait failed (%d)\n", (int)result);
             vk_device_lost(result == VK_TIMEOUT ? "a frame never finished" : "vkWaitForFences");
@@ -1735,6 +1804,7 @@ static void wait_slot(int slot, const char* why)
     f->submitted = 0;
     uint64_t reset = pc_cost_begin();
     vkResetCommandPool(vk.device, f->pool, 0);
+    f->cmd = f->cmds[f->cmd_at = 0], f->gone_on = 0;
     pc_cost_end(PC_COST_POOL, reset);
 }
 void vk_flush_wait(void)

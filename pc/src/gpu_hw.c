@@ -6638,12 +6638,10 @@ void pc_hw_sample_texture(unsigned tpage, unsigned clut, pc_tex_window window_bo
  * (uploads, copies: movies, screen effects) are shown as they are. */
 /* Always on for a player. Off is a test's reference (RPC graphics interpolate, ROOD_TEST_INTERPOLATE=0 from the start on). */
 int pc_hw_interpolate = 1;
-/* Images presented per vsync (1-8; ROOD_PRESENT_RATE, RPC graphics
- * present_rate): with more than one, boot_runtime.c presents again at even
- * fractions of the vsync (pc_present_phase), each an in-between at its own
- * time: groundwork for frame rates above 60 (the game still runs at its
- * own rate). */
-int pc_present_rate = 1;
+/* The most images a vsync (1-8, 0 no cap: as many as the display shows; ROOD_PRESENT_RATE,
+ * RPC graphics present_rate): each is an in-between at its own time
+ * (pc_present_phase, boot_window.c), the game still runs at its own rate. */
+int pc_present_rate = 0;
 float pc_present_phase;
 #define MAX_SCREEN_EFFECTS 8192
 #define MAX_SCREEN_LINES 1024
@@ -8408,6 +8406,10 @@ static void replay_frame(const recording* a, const recording* b, float t, ui_com
         if (o == b->op_count) {
             break;
         }
+#ifdef ROOD_VULKAN
+        if (pc_vk_on())
+            pc_vk_hw_go_on();
+#endif
         const recorded_op* op = &b->ops[o];
         if (op->fill == RECORDED_UI) {
             if (composition)

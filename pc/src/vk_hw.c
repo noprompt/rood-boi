@@ -1092,6 +1092,13 @@ static void linear_begin_hook(const vk_attachments* a)
         if (a->colors[i] == linear.colour)
             linear.held = 0;
 }
+/* Between two of a replayed frame's draws: a picture drawn ahead of its time is begun on the graphics card while the rest of it is recorded (the field's first is waited for). Not in a
+ * linear session, which would end (its light written back and read again). */
+void pc_vk_hw_go_on(void)
+{
+    if (pc_vk_drawn_ahead() && !linear.live)
+        vk_go_on(300000);
+}
 int vk_hw_linear_begin(unsigned fbo)
 {
     if (!linear_usable(fbo))

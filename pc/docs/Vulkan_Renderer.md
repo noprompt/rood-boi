@@ -48,6 +48,19 @@ Files:
   loop paces itself) or none (headless), the present passes (lighting, GI, haze, depth of field, tilt-shift,
   fog, FXAA/SMAA) into a window-sized image, `present_dump` (bursts read back asynchronously when the frame slot
   comes round), then a blit to the swapchain image.
+  On a display faster than the game's fields a field's images are drawn when it is posted, and a thread of its own (`rood-show`, `boot_window.c`) presents
+  each at its time (`present_pace.h`): one picture at a time, never one behind another, for a full queue is two refreshes between the player's hand and the
+  picture. With `VK_KHR_present_wait` the display says when each was seen, and the presents keep half-way between two of its refreshes. Without it nobody
+  knows where the refreshes are: the images go to even places in the field, the first as soon as it is ready, and two refreshes a second are left free so that
+  what waits runs off. `ROOD_TEST_PRESENT_WAIT=0` is a driver without it; `ROOD_TEST_DISPLAY_HZ=143.86` tells the pacing and RPC `input_latency` of a display with
+  refreshes at times of its own instead of the real one (a headless compositor shows a picture when it comes).
+  `ROOD_TEST_DISPLAY_AT=5.2` puts one of them 5.2 ms after the start of every field (a rate that goes into the field's: 119.88): where they lie is chance
+  otherwise, the same for a whole run, and decides what a press takes.
+  A field's first picture is seen as early as the graphics card has it: the frame's recording is given to the card in parts as it goes (`vk_go_on`), and where the
+  display tells, the picture is copied into a swapchain image kept in hand within its own drawing. Given to the card's second queue it would wait 2 to 3 ms for the
+  picture drawn after it, and so does a present while the card draws: a field's other images are drawn once the one before them is presented, if they are then still
+  in time. The game's work has a rhythm of up to four fields, so which fields' pictures are ready later is known beforehand: each field aims by its own place among
+  four, and a refresh it will not be ready for gets its picture from the field before.
 - `vk_overlay.cpp`: Dear ImGui's Vulkan backend (`imgui_impl_vulkan`) on dynamic rendering; `dev_overlay.cpp`
   builds the UI.
 - `vk_rt.inc` (included at the end of `ptgi.c`): ray-traced GI, shadows and haze; `vk_probes.inc`,

@@ -72,6 +72,7 @@ void pc_vk_hw_upload_emissive(const uint8_t* map, int row0, int row1);
 void pc_vk_hw_upload_material(const uint8_t* planes, int row0, int row1);
 /* The game's vsync boundary: a linear-light blend session open or held ends (vk_hw.c). */
 void pc_vk_hw_linear_break(void);
+void pc_vk_hw_go_on(void);
 /* A host picture (full colour, RGBA top row first) a draw shows in place of a sprite's texels: array layer `layer`, none with rgba NULL (vk_hw.c). */
 void pc_vk_hw_picture_set(int layer, const uint8_t* rgba, int width, int height);
 void pc_vk_hw_upload_tint(const uint8_t* planes, int row0, int row1); /* the studio's tint planes (emissive.h PC_TINT_*) */
@@ -168,6 +169,27 @@ struct SDL_Window;
 struct SDL_Window* pc_vk_create_window(const char* title, int width, int height);
 void pc_vk_resize(int width, int height);
 void pc_vk_present(const pc_present_display* display);
+int pc_vk_drawn_ahead(void); /* the presents are kept in a slot */
+long long pc_vk_slot_begun(int slot); /* when the first part of its image went to the graphics card, before the whole was recorded (0: it went in one) */
+void pc_vk_present_into(int slot); /* the presents from now on are kept in a slot, not shown (-1: shown) */
+int pc_vk_slot_filled(int slot);
+void pc_vk_slot_left(int slot); /* its picture is not shown */
+long long pc_vk_waited(void); /* what the renderer has waited for frames in flight so far (ns) */
+long long pc_vk_slot_took(int slot); /* its image's time on the graphics card (ns); 0: not known yet, -1: never */
+/* Shows a slot's picture, from one thread, not the renderer's: first it is made ready (copied to an image of the window's), then presented. 0: there was
+ * nothing to show it on. With time left until `at` the copy is waited for before the present, else after it. */
+typedef struct {
+    long long waited;                     /* what the display made it wait (ns) */
+    long long drawn;                      /* when the graphics card was done with its drawing; 0: before it was asked (pc_clock_now) */
+    long long rest;                       /* how long the copy took (ns) */
+    long long presented, returned;        /* when its present was called, and when that returned */
+    unsigned long long id;                /* for pc_vk_shown_seen */
+} pc_vk_shown;
+int pc_vk_show_ready(int slot, long long at, pc_vk_shown* shown);
+int pc_vk_show_present(pc_vk_shown* shown);
+int pc_vk_show_tells(void); /* the display says when a picture was seen (VK_KHR_present_wait, and the swapchain waits for the refresh) */
+long long pc_vk_shown_seen(unsigned long long id, long long wait_ns); /* waits until it is seen, no longer than that: when it was, 0: not known */
+int pc_vk_show_apart(void); /* it has a queue of its own: what the graphics card has to draw does not hold it up */
 
 /* An input latency probe's image (input_latency.h): the next present marks its steps; then, after it returned, wait until it is seen. */
 void pc_vk_latency_image(int on);
