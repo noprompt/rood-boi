@@ -775,8 +775,9 @@ static int pc_image_is_shared(const char* name)
             return 1;
     return 0;
 }
-/* (placed image `slot` could lie at (x, y): no pinned home, no home of a shared image (any of them may be asked for while it lives), no
- * other placed image there) */
+/* (placed image `slot` could lie at (x, y): no pinned home, no home of a shared image (any of them may be asked for while it lives) but
+ * the title's (asked for at the title alone: its save screen's background over lent pages 26-28 left a model's image no lent page to move
+ * to in a fight, and parked it), no other placed image there) */
 static int pc_image_room_for(int slot, int x, int y)
 {
     int w = pc_image_live[slot].w, h = pc_image_live[slot].h, i;
@@ -784,7 +785,7 @@ static int pc_image_room_for(int slot, int x, int y)
         return 0;
     for (i = 0; i < PC_IMAGE_HOMES + PC_IMAGE_SHARED; ++i) {
         const pc_image_home* e = i < PC_IMAGE_HOMES ? &pc_image_homes[i] : &pc_image_shared[i - PC_IMAGE_HOMES];
-        if (x < e->x + e->w && e->x < x + w && y < e->y + e->h && e->y < y + h)
+        if (!e->title && x < e->x + e->w && e->x < x + w && y < e->y + e->h && e->y < y + h)
             return 0;
     }
     for (i = 0; i < PC_IMAGE_LIVE; ++i)

@@ -78,7 +78,7 @@ Uploads into the space that the host does not place (named only, `image.upload`/
 and as the title is left), its palette a pinned home with the card palettes', and their draws take their words from the handles; the menu's erase patch
 is made from the backdrop's and the panel's texels kept as the title loads them, so the title reads nothing back from the space. Left: the backdrop
 itself (a picture into the frame), the outlines and menu panel and the menu's palettes (over interface.battle_sheet's and effect.system_sprites' pinned
-homes, so they cannot be placed where they are: they move with the draws that name them), the menu patch's writes, and the copyright.)
+homes, so they cannot be placed where they are: they move with the draws that name them), the menu patch's writes, and the copyright. Their homes are marked as the title's (`pc_image_home.title`): the save screen's background lies over lent pages 26-28, and as a home any shared image may ask for it left a fight's model image no lent page to move to under an effect's pages (Death parked in texture_slots_effects_smoke's effects-free); only the title asks for them, and its claim moves anything still there.)
 | tools | dev_rpc texture writes, classic_parity's replay of held loads | any | a call | - |
 
 Order: effect package textures first (A7-4, done: game/battle/effect_images.zig; E000_0 is written into effect.system_sprites, whose

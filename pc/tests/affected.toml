@@ -1248,6 +1248,10 @@ suites = ["image_digest_smoke"]
 [[rule]]
 paths = ["pc/src/boot_sdk.c", "pc/src/image_homes.h", "pc/tests/image_tenant_smoke.py"]
 suites = ["image_tenant_smoke", "image_table_smoke", "image_digest_smoke"]
+# (a home decides which lent pages a model's image may move to under an effect's pages: texture_slots_effects_smoke's effects-free)
+[[rule]]
+paths = ["pc/src/image_homes.h"]
+suites = ["texture_slots_effects_smoke"]
 
 # ---- the internal resolution's choice: auto, the fixed choice it keeps, RPC scale_setting / scale_fixed, the save ----
 [[rule]]
