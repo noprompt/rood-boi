@@ -1,8 +1,9 @@
 //! ROOD_PC: a GIM picture's images (pc/src/images.h): its texel words, "gim.<id>" (the pages it loads, 64 words each, 255 rows), and its
 //! palette row, "gim.<id>.palette" (a CLUT every 16 colours, or one of 256). The game reserves pages for them (vs_render_reserveTexturePages
 //! at the GIM's vramSlot); the host places the images there (the hint, until the draws carry handles), and they are given up where the game
-//! retires the pages (vs_render_releaseGimImageSet). The draws name them by handle (so a picture moved off its pages draws the same). The
-//! tiles' page numbers count from two pages before the picture's first (vramSlot - 18; the picture starts at vramSlot - 16).
+//! retires the pages (vs_render_releaseGimImageSet: the scripts' opcode, and vs_field_enterFieldExplorationMode once no event is left). The
+//! draws name them by handle (so a picture moved off its pages draws the same). The tiles' page numbers count from two pages before the
+//! picture's first (vramSlot - 18; the picture starts at vramSlot - 16).
 const common = @import("common");
 const image = common.image;
 const std = @import("std");

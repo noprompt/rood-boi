@@ -1239,6 +1239,13 @@ paths = ["game/battle/effect_images.zig", "game/battle/vs_effects_updateEffectTe
          "game/battle/vs_effects_releaseEffectPackageResources.zig", "pc/tests/effect_images_smoke.py"]
 suites = ["image_table_smoke", "effect_images_smoke", "effect_images_retiring_smoke", "effect_images_chain_smoke", "texture_slots_smoke", "texture_slots_effects_smoke"]
 
+# ---- an event's picture (a GIM image set): loaded and released by the scripts, given up as the field begins ----
+[[rule]]
+paths = ["game/battle/gim_images.zig", "game/battle/load_gim.zig", "game/battle/vs_render_releaseGimImageSet.zig",
+         "game/battle/vs_render_updateGimImageSet.zig", "game/battle/vs_event_scriptReleaseGimImageSet.zig",
+         "game/battle/vs_field_enterFieldExplorationMode.zig", "pc/tests/event_picture_smoke.py"]
+suites = ["event_picture_smoke", "image_tenant_smoke", "image_table_smoke"]
+
 # ---- the texture memory's digest by name follows the placed images ----
 [[rule]]
 paths = ["pc/tests/image_digest_smoke.py"]

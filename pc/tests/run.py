@@ -1039,6 +1039,10 @@ def suites(args, mode="egl"):
         *([Suite("image_tenant_smoke", [PY, str(TESTS / "image_tenant_smoke.py"), "--card", str(args.save)], 300,
                  note="a shared image claims its home over a picture drawn by handle (Game Over's under the LOAD menu's card sheet): the picture moves to free pages, no fault")]
           if args.save.exists() else []),
+        *([Suite("event_picture_smoke", [PY, str(TESTS / "event_picture_smoke.py"), "--card", str(args.save)], 300,
+                 note="an event's picture is given up once no event is left to release it: 19/0's scene into 9/12, watched, skipped and "
+                      "after the story has passed it; then 9/1's effect has its page")]
+          if args.save.exists() else []),
         *([Suite("tex_list_halved_smoke", [PY, str(TESTS / "tex_list_halved_smoke.py"), "--card", str(args.save)], 600,
                  note="a native list that reads the resources has the pages its polygons halve to (tpage - 1) current too, after a rewind (ROOD_TEX_CHECK list audit)")]
           if args.save.exists() and args.renderer == "vulkan" else []),
