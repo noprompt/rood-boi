@@ -10,7 +10,9 @@ the game the moment that thread ended, mid-run (the shape of an earlier exit bug
   - a script (a child process) that launches a game from its main thread and raises leaves no game running (PDEATHSIG, SIGTERM);
   - the same from a thread of that script: the game is reaped when the script ends (the atexit reaper);
   - a process started by rood_rpc.spawn (player_start_smoke starts the executable its own way) goes with its script too, when that raises and when it is
-    killed (SIGKILL: nothing of the script runs any more)."""
+    killed (SIGKILL: nothing of the script runs any more).
+And a game a test launches by itself, outside run.py (which names a folder for each), has its own folders for what the player owns: nothing under the
+checkout's pc/user is written, made or changed (its plugins' settings above all)."""
 import os
 import pathlib
 import subprocess
@@ -73,6 +75,34 @@ raise RuntimeError("the script ends without closing its game")
 """ % str(ROOT / "pc/tools")
 
 
+OWN = ("ROOD_PLUGIN_DATA", "ROOD_IMGUI_INI", "ROOD_LIGHTS", "ROOD_PREFABS", "ROOD_PLUGINS", "ROOD_USER_DATA", "ROOD_PHOTOS", "ROOD_MATERIALS_BAKED")
+
+
+def player_files():
+    return {str(p): (p.stat().st_mtime_ns, p.stat().st_size) for p in (ROOT / "pc/user").rglob("*") if p.is_file()}
+
+
+def own_folders():
+    """A launch as by a test run by itself: run.py's folders taken out of the environment."""
+    kept = {name: os.environ.pop(name) for name in OWN if name in os.environ}
+    before = player_files()
+    try:
+        g = Game.launch(fast=True)
+        env = dict(e.split("=", 1) for e in pathlib.Path(f"/proc/{g.processes[0].pid}/environ").read_text().split("\0") if "=" in e)
+        try:
+            g.run(1200)
+        finally:
+            g.close()
+    finally:
+        os.environ.update(kept)
+    user = str(ROOT / "pc/user")
+    inside = [name for name in OWN if not env.get(name) or os.path.abspath(env[name]).startswith(user)]
+    check(not inside, f"run by itself, a test's game has folders of its own ({len(OWN)}; in the player's: {inside})")
+    after = player_files()
+    changed = sorted(p for p in before.keys() | after.keys() if before.get(p) != after.get(p))
+    check(not changed, f"and the player's files (pc/user, {len(before)}) are as they were ({changed[:3]})")
+
+
 def main():
     # 1. a game launched from a thread that ends is still there
     box = []
@@ -102,6 +132,7 @@ def main():
         check(gone_within(gpid, 10), f"{mode}: its game is gone within 10 s of the script's end")
         if alive(gpid):
             os.kill(gpid, 9)
+    own_folders()
     print("FAIL" if failures else "PASS")
     return 1 if failures else 0
 

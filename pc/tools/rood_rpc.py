@@ -612,6 +612,15 @@ class Game:
             env.setdefault("ROOD_WINDOW_NOFOCUS", "1")
         # Content generated from the disc (content_root.h) goes to a test tree, never the per-user folder.
         env.setdefault("ROOD_CONTENT", str(OUT / "content"))
+        # What the game writes as the player's own goes to this process's folder, never the checkout's pc/user (run.py names one per suite; a
+        # suite run by itself in the player's checkout turned their plugins off). One per process: a second launch finds the first's.
+        own = OUT / "own" / str(os.getpid())
+        env.setdefault("ROOD_PLUGIN_DATA", str(own / "plugin_data"))
+        env.setdefault("ROOD_IMGUI_INI", str(own / "imgui.ini"))
+        if pathlib.Path(sys.argv[0]).resolve().parent == ROOT / "pc/tests":  # a test: none of the player's other folders either (a tool may be there to edit them)
+            for name, place in (("ROOD_LIGHTS", "lights"), ("ROOD_PREFABS", "prefabs"), ("ROOD_PLUGINS", "plugins"), ("ROOD_USER_DATA", "user-data"),
+                                 ("ROOD_PHOTOS", "photos"), ("ROOD_MATERIALS_BAKED", "baked")):
+                env.setdefault(name, str(own / place))
         env.update(extra_env or {})
         if folder:
             for slot in (1, 2):  # a card the caller names (extra_env ROOD_CARDn: a second card's saves) is imported too
